@@ -47,6 +47,7 @@ import { GIFT_SOURCE_IN_USE_MESSAGE, hasGiftCopiesOutside, userOwnsGiftSourcesIn
 import { restoreAccountDeletion, purgeUserAccount } from "../lib/account-deletion-service";
 import { getMaintenanceStatus } from "../lib/maintenance-status";
 import { getOnlineUsers } from "../lib/online-users";
+import { getGlitchTipErrorsSummary } from "../lib/glitchtip";
 import { isRegistrationEnabled } from "../lib/registration-status";
 import {
   DEFAULT_LIBRARY_STORAGE_MB,
@@ -166,6 +167,10 @@ router.get("/admin/stats", requireAdmin, async (_req, res): Promise<void> => {
     recentBooks,
     recentUsers,
   });
+});
+
+router.get("/admin/errors/summary", requireSystemAdmin, async (_req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store").json(await getGlitchTipErrorsSummary());
 });
 
 // GET /admin/online-users — пользователи онлайн (in-memory presence)

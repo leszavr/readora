@@ -3,9 +3,11 @@ import { Layout } from "@/components/Layout";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
-import { Users, BookCopy, BarChart2, Settings, ShieldCheck, Tags, Mail, Inbox, LineChart, Gift, MessageSquareText, HardDrive, Megaphone } from "lucide-react";
+import { Users, BookCopy, BarChart2, Bug, Settings, ShieldCheck, Tags, Mail, Inbox, LineChart, Gift, MessageSquareText, HardDrive, Megaphone } from "lucide-react";
+import { Link, useRoute } from "wouter";
 
 const AdminStats = lazy(() => import("@/pages/admin/AdminStats"));
+const AdminErrors = lazy(() => import("@/pages/admin/AdminErrors").then(({ AdminErrors }) => ({ default: AdminErrors })));
 const AdminUsers = lazy(() => import("@/pages/admin/AdminUsers"));
 const AdminBooks = lazy(() => import("@/pages/admin/AdminBooks"));
 const AdminGenres = lazy(() => import("@/pages/admin/AdminGenres"));
@@ -20,6 +22,7 @@ const AdminExternalStorage = lazy(() => import("@/pages/admin/AdminExternalStora
 
 const TABS = [
   { id: "stats", label: "Обзор", icon: BarChart2 },
+  { id: "errors", label: "Мониторинг ошибок", icon: Bug },
   { id: "analytics", label: "Аналитика", icon: LineChart },
   { id: "feedback", label: "Отзывы", icon: MessageSquareText },
   { id: "announcements", label: "Оповещения", icon: Megaphone },
@@ -34,11 +37,14 @@ const TABS = [
 ] as const;
 
 type TabId = typeof TABS[number]["id"];
+const errorsPath = "/admin/errors";
 
 export default function AdminPage() {
   const { isAdmin } = useAuth();
-  const [tab, setTab] = useState<TabId>("stats");
-  const visibleTabs = isAdmin ? TABS : TABS.filter(({ id }) => id !== "analytics" && id !== "feedback");
+  const [overviewTab, setOverviewTab] = useState<Exclude<TabId, "errors">>("stats");
+  const [showErrors] = useRoute(errorsPath);
+  const tab = showErrors ? "errors" : overviewTab;
+  const visibleTabs = isAdmin ? TABS : TABS.filter(({ id }) => id !== "analytics" && id !== "feedback" && id !== "errors");
 
   return (
     <ProtectedRoute adminOnly>
@@ -58,30 +64,37 @@ export default function AdminPage() {
             {/* Навигация: горизонтальная прокрутка на мобильных, левый сайдбар на md+ */}
             <nav aria-label="Разделы админки" className="-mx-4 overflow-x-auto px-4 md:sticky md:top-20 md:mx-0 md:w-56 md:shrink-0 md:overflow-visible md:px-0">
               <ul className="flex w-max gap-1 rounded-xl bg-muted p-1 md:w-full md:flex-col">
-                {visibleTabs.map(({ id, label, icon: Icon }) => (
-                  <li key={id}>
-                    <button
-                      type="button"
-                      onClick={() => setTab(id)}
-                      aria-current={tab === id ? "page" : undefined}
-                      className={cn(
-                        "flex w-full items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors",
-                        tab === id
-                          ? "bg-background text-foreground shadow-sm"
-                          : "text-muted-foreground hover:bg-background/60 hover:text-foreground"
+                {visibleTabs.map(({ id, label, icon: Icon }) => {
+                  const navProps = {
+                    "aria-current": tab === id ? "page" as const : undefined,
+                    className: cn(
+                      "flex w-full items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors",
+                      tab === id
+                        ? "bg-background text-foreground shadow-sm"
+                        : "text-muted-foreground hover:bg-background/60 hover:text-foreground",
+                    ),
+                  };
+                  const content = <><Icon className="h-4 w-4 shrink-0" aria-hidden="true" />{label}</>;
+
+                  return (
+                    <li key={id}>
+                      {id === "errors" ? (
+                        <Link href={errorsPath} {...navProps}>{content}</Link>
+                      ) : showErrors ? (
+                        <Link href="/admin" onClick={() => setOverviewTab(id)} {...navProps}>{content}</Link>
+                      ) : (
+                        <button type="button" onClick={() => setOverviewTab(id)} {...navProps}>{content}</button>
                       )}
-                    >
-                      <Icon className="h-4 w-4 shrink-0" />
-                      {label}
-                    </button>
-                  </li>
-                ))}
+                    </li>
+                  );
+                })}
               </ul>
             </nav>
 
             <section className="min-w-0 flex-1">
               <Suspense fallback={<div className="h-32 animate-pulse rounded-xl bg-muted" />}>
                 {tab === "stats" && <AdminStats />}
+                {tab === "errors" && (isAdmin ? <AdminErrors /> : <p role="alert" className="text-sm text-muted-foreground">Мониторинг ошибок доступен только системным администраторам.</p>)}
                 {tab === "analytics" && isAdmin && <AdminAnalytics />}
                 {tab === "feedback" && isAdmin && <AdminFeedback />}
                 {tab === "announcements" && <AdminAnnouncements />}

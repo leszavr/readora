@@ -24,7 +24,7 @@ const spaRoutes = [
   /^\/book\/\d+$/,
   /^\/reader\/\d+$/,
   /^\/profile$/,
-  /^\/admin$/,
+  /^\/admin(?:\/errors)?\/?$/,
 ];
 
 function landingSsrPlugin(): Plugin {

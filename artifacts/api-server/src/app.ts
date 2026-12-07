@@ -18,6 +18,7 @@ import { getPublicBaseUrl } from "./lib/public-url";
 import { isRegistrationEnabled } from "./lib/registration-status";
 import seoRouter from "./routes/seo";
 import { getChangelogEntries } from "./lib/changelog-service";
+import { applySentryMetaTags, captureServerError, initSentry, publicBrowserDsn } from "./lib/sentry";
 
 declare module "express-session" {
   interface SessionData {
@@ -34,6 +35,8 @@ declare module "express-session" {
 }
 
 const app: Express = express();
+await initSentry();
+const browserMonitoringOrigin = publicBrowserDsn()?.origin;
 const isProduction = process.env.NODE_ENV === "production";
 const sessionSecret = process.env.SESSION_SECRET;
 
@@ -94,7 +97,7 @@ const spaRoutes = [
   /^\/book\/\d+$/,
   /^\/reader\/\d+$/,
   /^\/profile$/,
-  /^\/admin$/,
+  /^\/admin(?:\/errors)?\/?$/,
 ];
 
 app.set("trust proxy", 1);
@@ -122,6 +125,7 @@ app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       imgSrc: ["'self'", "data:", "blob:"],
+      ...(browserMonitoringOrigin ? { connectSrc: ["'self'", browserMonitoringOrigin] } : {}),
     },
   },
 }));
@@ -181,7 +185,7 @@ app.use("/api", autoRestoreSession);
 app.use("/api", router);
 
 if (hasClientDist && homeRenderer) {
-  const indexHtml = readFileSync(resolve(clientDist, "index.html"), "utf8");
+  const indexHtml = applySentryMetaTags(readFileSync(resolve(clientDist, "index.html"), "utf8"));
   const privateSpaTemplate = indexHtml.replace("<meta name=\"robots\" content=\"index, follow\" />", "<meta name=\"robots\" content=\"noindex, nofollow\" />");
   const privateSpaHtml = homeRenderer.renderPrivateSpaDocument({
     template: privateSpaTemplate,
@@ -267,6 +271,7 @@ const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     return;
   }
   logger.error({ err }, "Unhandled API error");
+  captureServerError(err);
   res.status(500).json({ error: "Ошибка сервера" });
 };
 

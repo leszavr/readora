@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
+import { captureBrowserError } from "@/lib/error-monitoring";
 
 interface Props {
   children: ReactNode;
@@ -39,6 +40,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
+    captureBrowserError(error);
     if (isStaleChunkError(error) && !sessionStorage.getItem(STALE_CHUNK_RELOAD_KEY)) {
       sessionStorage.setItem(STALE_CHUNK_RELOAD_KEY, "1");
       window.location.reload();

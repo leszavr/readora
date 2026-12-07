@@ -256,6 +256,7 @@ export default function AdminStats() {
         </Card>
       )}
 
+
       {/* Summary cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {STATS.map(({ label, value, icon: Icon, color }) => (

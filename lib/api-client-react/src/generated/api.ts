@@ -29,6 +29,7 @@ import type {
   AdminBook,
   AdminControlExternalSyncJob200,
   AdminControlExternalSyncJobBody,
+  AdminErrorsSummary,
   AdminExternalStorageStats,
   AdminResetExternalStorageCache200,
   AdminStats,
@@ -3486,6 +3487,83 @@ export function useGetAdminStats<TData = Awaited<ReturnType<typeof getAdminStats
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetAdminStatsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetAdminErrorsSummaryUrl = () => {
+
+
+
+
+  return `/api/admin/errors/summary`
+}
+
+/**
+ * @summary GlitchTip error group summary (system admins only)
+ */
+export const getAdminErrorsSummary = async ( options?: RequestInit): Promise<AdminErrorsSummary> => {
+
+  return customFetch<AdminErrorsSummary>(getGetAdminErrorsSummaryUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminErrorsSummaryQueryKey = () => {
+    return [
+    `/api/admin/errors/summary`
+    ] as const;
+    }
+
+
+export const getGetAdminErrorsSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getAdminErrorsSummary>>, TError = ErrorType<ErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminErrorsSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminErrorsSummaryQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminErrorsSummary>>> = ({ signal }) => getAdminErrorsSummary({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminErrorsSummary>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAdminErrorsSummaryQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminErrorsSummary>>>
+export type GetAdminErrorsSummaryQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary GlitchTip error group summary (system admins only)
+ */
+
+export function useGetAdminErrorsSummary<TData = Awaited<ReturnType<typeof getAdminErrorsSummary>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminErrorsSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAdminErrorsSummaryQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

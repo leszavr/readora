@@ -46,7 +46,7 @@ function Router() {
         <Route path="/reader/:id" component={ReaderPage} />
         <Route path="/profile" component={ProfilePage} />
         <Route path="/changelog" component={ChangelogPage} />
-        <Route path="/admin" component={AdminPage} />
+        <Route path={/^\/admin(?:\/errors)?\/?$/} component={AdminPage} />
         <Route component={NotFound} />
       </Switch>
     </Suspense>

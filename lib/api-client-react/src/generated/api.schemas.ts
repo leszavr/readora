@@ -1236,6 +1236,47 @@ export interface AdminStats {
   recentUsers: AdminUser[];
 }
 
+export interface AdminErrorIssue {
+  /** @minimum 1 */
+  id: number;
+  project: string;
+  title: string;
+  errorType: string | null;
+  culprit: string | null;
+  level: string;
+  /** @minimum 0 */
+  count: number;
+  /** @minimum 0 */
+  userCount: number | null;
+  firstSeen: string;
+  lastSeen: string;
+  permalink: string;
+}
+
+export type AdminErrorsSummary = {
+  available: false;
+  reason: 'not_configured' | 'unreachable';
+} | {
+  available: true;
+  /**
+     * Number of distinct unresolved issue groups seen across configured projects.
+     * @minimum 0
+     */
+  unresolved: number;
+  /** When true, both unresolved and new24h are lower bounds because pagination was incomplete. */
+  unresolvedTruncated: boolean;
+  /**
+     * Unresolved issue groups first seen in the last 24 hours.
+     * @minimum 0
+     */
+  new24h: number;
+  /**
+     * Most frequent unresolved issue groups, ranked by event count.
+     * @maxItems 5
+     */
+  top: AdminErrorIssue[];
+};
+
 export type AdminAnalyticsDays = typeof AdminAnalyticsDays[keyof typeof AdminAnalyticsDays];
 
 

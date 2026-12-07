@@ -797,6 +797,46 @@ export const GetAdminStatsResponse = zod.object({
 
 
 /**
+ * @summary GlitchTip error group summary (system admins only)
+ */
+export const getAdminErrorsSummaryResponseTwoUnresolvedMin = 0;
+
+export const getAdminErrorsSummaryResponseTwoNew24hMin = 0;
+
+
+export const getAdminErrorsSummaryResponseTwoTopItemCountMin = 0;
+
+export const getAdminErrorsSummaryResponseTwoTopItemUserCountMin = 0;
+
+export const getAdminErrorsSummaryResponseTwoTopMax = 5;
+
+
+
+export const GetAdminErrorsSummaryResponse = zod.union([zod.object({
+  "available": zod.literal(false),
+  "reason": zod.enum(['not_configured', 'unreachable'])
+}),zod.object({
+  "available": zod.literal(true),
+  "unresolved": zod.number().min(getAdminErrorsSummaryResponseTwoUnresolvedMin).describe('Number of distinct unresolved issue groups seen across configured projects.'),
+  "unresolvedTruncated": zod.boolean().describe('When true, both unresolved and new24h are lower bounds because pagination was incomplete.'),
+  "new24h": zod.number().min(getAdminErrorsSummaryResponseTwoNew24hMin).describe('Unresolved issue groups first seen in the last 24 hours.'),
+  "top": zod.array(zod.object({
+  "id": zod.number().min(1),
+  "project": zod.string(),
+  "title": zod.string(),
+  "errorType": zod.string().nullable(),
+  "culprit": zod.string().nullable(),
+  "level": zod.string(),
+  "count": zod.number().min(getAdminErrorsSummaryResponseTwoTopItemCountMin),
+  "userCount": zod.number().min(getAdminErrorsSummaryResponseTwoTopItemUserCountMin).nullable(),
+  "firstSeen": zod.coerce.date(),
+  "lastSeen": zod.coerce.date(),
+  "permalink": zod.string().url()
+})).max(getAdminErrorsSummaryResponseTwoTopMax).describe('Most frequent unresolved issue groups, ranked by event count.')
+})])
+
+
+/**
  * @summary Currently online users (in-memory presence)
  */
 export const GetAdminOnlineUsersResponse = zod.object({

@@ -68,3 +68,76 @@ pnpm --filter @workspace/api-server test   # node:test
 - `GET /healthz` — liveness.
 - Админка → Обзор: метрики сервера (CPU/RAM/диск/uptime, автообновление 30с), пользователи онлайн (15с), статистика платформы.
 - Логи: pino (`LOG_LEVEL`); секреты, содержимое книг и приватные метаданные в логи не пишутся.
+
+### Необязательный GlitchTip в CapRover
+
+Интеграция включается переменными окружения Readora. Для обычной установки GlitchTip не требуется.
+
+На сервере с 2 vCPU, 4 ГБ RAM и диском 40 ГБ стартовые лимиты для GlitchTip и его БД суммарно составляют 1152 МБ RAM. После запуска проверьте RAM, CPU и свободное место во время обычной работы и сборки Readora. Для сравнения снимите показатели до подключения GlitchTip.
+
+1. Создайте отдельное приложение PostgreSQL 16 с постоянным томом `/var/lib/postgresql/data`, отдельной БД и паролем. Задайте параметр запуска `-c max_locks_per_transaction=512`. Не публикуйте порт БД. Начальный лимит памяти 384 МБ.
+2. Создайте приложение из закреплённого образа `glitchtip/glitchtip:6.2.6@sha256:a3d8eb1b36c1e1603d55ab32711ea3dd8115874742a781a57391a62a16e0dff6`. Внутренний HTTP-порт 8000, постоянный том `/code/uploads`, одна реплика, HTTPS на собственном домене. Начальный лимит памяти 768 МБ и CPU 0,75; контролируйте свободную память при миграциях и обработке событий.
+3. Настройте переменные GlitchTip согласно [официальной инструкции](https://glitchtip.com/documentation/install). Пример для внутреннего сервиса БД `glitchtip-db` в CapRover:
+
+```dotenv
+DATABASE_URL=postgresql://glitchtip:<password>@glitchtip-db:5432/glitchtip
+SECRET_KEY=<random-secret>
+GLITCHTIP_DOMAIN=https://glitchtip.readora.ru
+ALLOWED_HOSTS=glitchtip.readora.ru
+CSRF_TRUSTED_ORIGINS=https://glitchtip.readora.ru
+GLITCHTIP_EMBED_WORKER=True
+VALKEY_URL=
+VTASKS_CONCURRENCY=4
+DATABASE_POOL_MAX_SIZE=5
+GRANIAN_WORKERS=1
+GLITCHTIP_RETENTION_DAYS=30
+GLITCHTIP_ENABLE_UPTIME=True
+GLITCHTIP_ENABLE_MCP=True
+GLITCHTIP_ENABLE_LOGS=False
+GLITCHTIP_ENABLE_DUCKDB=False
+ENABLE_USER_REGISTRATION=False
+EMAIL_URL=<smtp-url>
+DEFAULT_FROM_EMAIL=<smtp-sender>
+```
+
+4. Используйте тот же SMTP-сервер, учётную запись и адрес отправителя, что настроены в Readora. У GlitchTip собственная конфигурация `EMAIL_URL` (для TLS на 465 используйте `smtp+ssl://`, для STARTTLS на 587 — `smtp+tls://`); кодируйте специальные символы пароля в URL. В GlitchTip создайте пользователя с нужным адресом уведомлений, добавьте его в организацию и настройте правила уведомлений о новых ошибках и регрессиях. SMTP Readora остаётся в её базе, автоматически передавать пароль между приложениями не требуется.
+5. Создайте организацию и два проекта, например `readora-api` и `readora-web`. Разрешите origin сайта Readora в настройках браузерного проекта и скопируйте DSN каждого проекта. Создайте отдельный токен API с правом `event:read` и доступом к обоим проектам.
+6. В переменных окружения приложения Readora в CapRover задайте:
+
+```dotenv
+SENTRY_DSN=<api-project-dsn>
+SENTRY_BROWSER_DSN=<public-web-project-dsn>
+SENTRY_RELEASE=<commit-sha>
+GLITCHTIP_URL=https://glitchtip.readora.ru
+GLITCHTIP_TOKEN=<read-only-token>
+GLITCHTIP_ORG=<organization-slug>
+GLITCHTIP_PROJECT=readora-api,readora-web
+```
+
+Перезапустите Readora после изменения параметров. Браузерный DSN передаётся через HTML при запуске, поэтому он должен быть публичным HTTPS DSN без пароля; административный токен и серверный DSN остаются на сервере. Сводка доступна системным администраторам в разделе «Мониторинг ошибок» (`/admin/errors`). SDK отправляют исключения и ограниченный диагностический контекст, включая категории переходов между страницами, без тел запросов, cookies, идентификаторов книг и записей действий пользователя. Произвольный текст исключения заменяется безопасным описанием, стек сохраняется. Счётчик уникальных пользователей при такой конфигурации не отражает реальное число пострадавших читателей.
+
+Начните с 30 дней хранения, исключений и uptime. При достаточном запасе RAM/диска можно увеличить срок хранения, добавить Valkey и затем отдельно настроить выборочную трассировку, логи OTLP и DuckDB. SDK сейчас не отправляют транзакции и логи. Для читаемых минифицированных стеков настройте отдельную загрузку source maps при сборке релиза в GlitchTip, без публикации карт в клиентской статике.
+
+Перед использованием в production проверьте тестовое исключение из API и браузера, появление обеих групп в админке, доставку письма на настроенный адрес и чтение ошибки через MCP.
+
+#### MCP для Kilo
+
+GlitchTip включает собственный Streamable HTTP MCP на `/mcp`. Для подключения добавьте сервер в локальную конфигурацию Kilo с отдельным токеном только для чтения или OAuth, если клиент поддерживает его. Пример без секретов:
+
+```json
+{
+  "mcp": {
+    "glitchtip": {
+      "type": "remote",
+      "url": "https://glitchtip.readora.ru/mcp",
+      "enabled": true
+    }
+  },
+  "permission": {
+    "glitchtip_*": "ask",
+    "glitchtip_update_issue": "deny"
+  }
+}
+```
+
+При использовании токена задайте заголовок `Authorization: Bearer ...` в локальном конфиге, вне Git. Подключение к реальному серверу проверяется после его установки. Инструменты анализа производительности и логов потребуют соответствующих данных. См. [документацию MCP](https://glitchtip.com/documentation/mcp).

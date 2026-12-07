@@ -1050,6 +1050,31 @@ paths:
               schema:
                 $ref: "#/components/schemas/AdminStats"
 
+  /admin/errors/summary:
+    get:
+      operationId: getAdminErrorsSummary
+      tags: [admin]
+      summary: GlitchTip error group summary (system admins only)
+      responses:
+        "200":
+          description: Monitoring summary or availability status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminErrorsSummary"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: System administrator access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /admin/online-users:
     get:
       operationId: getAdminOnlineUsers
@@ -4228,6 +4253,77 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AdminUser"
+
+    AdminErrorsSummary:
+      oneOf:
+        - type: object
+          required: [available, reason]
+          properties:
+            available:
+              type: boolean
+              enum: [false]
+            reason:
+              type: string
+              enum: [not_configured, unreachable]
+        - type: object
+          required: [available, unresolved, unresolvedTruncated, new24h, top]
+          properties:
+            available:
+              type: boolean
+              enum: [true]
+            unresolved:
+              type: integer
+              minimum: 0
+              description: Number of distinct unresolved issue groups seen across configured projects.
+            unresolvedTruncated:
+              type: boolean
+              description: When true, both unresolved and new24h are lower bounds because pagination was incomplete.
+            new24h:
+              type: integer
+              minimum: 0
+              description: Unresolved issue groups first seen in the last 24 hours.
+            top:
+              type: array
+              maxItems: 5
+              description: Most frequent unresolved issue groups, ranked by event count.
+              items:
+                $ref: "#/components/schemas/AdminErrorIssue"
+
+    AdminErrorIssue:
+      type: object
+      required: [id, project, title, errorType, culprit, level, count, userCount, firstSeen, lastSeen, permalink]
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        project:
+          type: string
+        title:
+          type: string
+        errorType:
+          type: string
+          nullable: true
+        culprit:
+          type: string
+          nullable: true
+        level:
+          type: string
+        count:
+          type: integer
+          minimum: 0
+        userCount:
+          type: integer
+          minimum: 0
+          nullable: true
+        firstSeen:
+          type: string
+          format: date-time
+        lastSeen:
+          type: string
+          format: date-time
+        permalink:
+          type: string
+          format: uri
 
     AdminAnalytics:
       type: object

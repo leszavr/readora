@@ -7,7 +7,10 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { FeedbackPrompt } from "@/components/FeedbackPrompt";
 import { LandingPage } from "@/components/LandingPage";
 import type { LandingData } from "@/landing-data";
+import { initErrorMonitoring } from "@/lib/error-monitoring";
 import "./index.css";
+
+void initErrorMonitoring();
 
 const root = document.getElementById("root")!;
 const landingDataElement = document.getElementById("landing-data");
