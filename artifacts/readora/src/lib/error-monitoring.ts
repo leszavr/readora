@@ -3,7 +3,7 @@ import type { ErrorEvent } from "@sentry/react";
 let sdk: typeof import("@sentry/react") | undefined;
 let initialization: Promise<void> | undefined;
 
-export function sanitizeBrowserEvent(event: ErrorEvent): ErrorEvent {
+export function sanitizeBrowserEvent(event: ErrorEvent): ErrorEvent | null {
   delete event.request;
   delete event.user;
   delete event.extra;
@@ -17,6 +17,8 @@ export function sanitizeBrowserEvent(event: ErrorEvent): ErrorEvent {
     .map(crumb => ({ category: "navigation", timestamp: crumb.timestamp, data: {
       from: pageCategory(crumb.data?.from), to: pageCategory(crumb.data?.to),
     } }));
+  let hasStackFrames = false;
+  let hasAppFrames = false;
   for (const exception of event.exception?.values ?? []) {
     const message = exception.value;
     exception.value = message === "Maximum call stack size exceeded" || message === "Maximum update depth exceeded"
@@ -29,14 +31,19 @@ export function sanitizeBrowserEvent(event: ErrorEvent): ErrorEvent {
       delete frame.context_line;
       delete frame.post_context;
       const filename = frame.filename ?? "";
+      hasStackFrames = true;
       try {
         const url = new URL(filename, location.origin);
-        frame.filename = url.origin === location.origin && /^\/assets\/[\w.-]+\.js$/.test(url.pathname)
-          ? url.origin + url.pathname : "<anonymous>";
+        const isAppFrame = url.origin === location.origin && /^\/assets\/[\w.-]+\.js$/.test(url.pathname);
+        if (isAppFrame) hasAppFrames = true;
+        frame.filename = isAppFrame ? url.origin + url.pathname : "<anonymous>";
       } catch { frame.filename = "<anonymous>"; }
       delete frame.abs_path;
     }
   }
+  // Стек целиком из чужого кода (инжект расширений/провайдера): собственные ошибки
+  // всегда несут хотя бы один кадр из /assets/. События без кадров не отбрасываем.
+  if (hasStackFrames && !hasAppFrames) return null;
   event.contexts = { browser: event.contexts?.browser ?? {}, os: event.contexts?.os ?? {} };
   return event;
 }

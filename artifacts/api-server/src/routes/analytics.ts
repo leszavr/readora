@@ -127,6 +127,7 @@ router.post("/analytics/events/batch", requireAuth, analyticsLimiter, async (req
             continue;
           }
           if (!storedSession) {
+            // Гонка параллельных батчей: SELECT ещё не видел сессию, но INSERT уже случился — пропускаем молча
             await tx.insert(analyticsReaderSessionsTable).values({
               sessionId: event.sessionId,
               userId: user.id,
@@ -134,7 +135,7 @@ router.post("/analytics/events/batch", requireAuth, analyticsLimiter, async (req
               deviceMode: event.deviceMode,
               startedAt: occurredAt,
               lastSeenAt: occurredAt,
-            });
+            }).onConflictDoNothing({ target: analyticsReaderSessionsTable.sessionId });
           }
         } else {
           if (!storedSession || storedSession.userId !== user.id || storedSession.bookId !== event.bookId || storedSession.endedAt) {

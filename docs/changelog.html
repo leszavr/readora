@@ -112,6 +112,17 @@
       <div class="entry">
         <div class="card">
           <p class="date">9 декабря 2026</p>
+          <p class="title">Устранение шума в мониторинге ошибок и гонки в аналитике <span class="tag server">сервер</span></p>
+          <ul class="feat">
+            <li>Вставка читательских сессий аналитики стала идемпотентной (<code>ON CONFLICT DO NOTHING</code> по <code>session_id</code>): параллельные батчи событий одного клиента больше не завершаются 500 при гонке <code>SELECT→INSERT</code>.</li>
+            <li>Браузерные события ошибок со стеком целиком из чужого кода (инжект-скрипты расширений браузера) отбрасываются санитайзером до отправки в GlitchTip — проект больше не засоряется внешним шумом.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="entry">
+        <div class="card">
+          <p class="date">9 декабря 2026</p>
           <p class="title">Документация GlitchTip и MCP-сервера <span class="tag admin">админ</span></p>
           <ul class="feat">
             <li>Добавлен документ <code>docs/error-monitoring.md</code>: отправка ошибок через Sentry SDK, санитизация событий, сводка в админке и подключение MCP-сервера GlitchTip в Kilo.</li>
