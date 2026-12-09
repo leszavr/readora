@@ -12,6 +12,7 @@
 | [configuration.md](configuration.md) | Переменные окружения, локальная разработка, production-деплой |
 | [security.md](security.md) | Аутентификация/авторизация, защита данных, границы модели угроз |
 | [analytics.md](analytics.md) | Два слоя аналитики и маркетинговые показатели |
+| [error-monitoring.md](error-monitoring.md) | GlitchTip: отправка ошибок, санитизация, сводка в админке, MCP для Kilo |
 | [changelog.html](changelog.html) | Полный журнал изменений платформы (см. правила в AGENTS.md) |
 | [../README.md](../README.md) | Обзор проекта, быстрый старт, управление, env-переменные |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | Правила внесения изменений |

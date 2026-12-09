@@ -122,7 +122,7 @@ GLITCHTIP_PROJECT=readora-api,readora-web
 
 #### MCP для Kilo
 
-GlitchTip включает собственный Streamable HTTP MCP на `/mcp`. Для подключения добавьте сервер в локальную конфигурацию Kilo с отдельным токеном только для чтения или OAuth, если клиент поддерживает его. Пример без секретов:
+GlitchTip включает собственный Streamable HTTP MCP на `/mcp` (`GLITCHTIP_ENABLE_MCP=True`). Для подключения добавьте сервер в локальную конфигурацию Kilo `~/.config/kilo/kilo.jsonc` с отдельным токеном только для чтения (`org:read`, `project:read`, `event:read`) или OAuth, если клиент поддерживает его. Пример без секретов:
 
 ```json
 {
@@ -130,7 +130,8 @@ GlitchTip включает собственный Streamable HTTP MCP на `/mcp
     "glitchtip": {
       "type": "remote",
       "url": "https://glitchtip.readora.ru/mcp",
-      "enabled": true
+      "enabled": true,
+      "timeout": 15000
     }
   },
   "permission": {
@@ -140,4 +141,4 @@ GlitchTip включает собственный Streamable HTTP MCP на `/mcp
 }
 ```
 
-При использовании токена задайте заголовок `Authorization: Bearer ...` в локальном конфиге, вне Git. Подключение к реальному серверу проверяется после его установки. Инструменты анализа производительности и логов потребуют соответствующих данных. См. [документацию MCP](https://glitchtip.com/documentation/mcp).
+При использовании токена задайте заголовок `Authorization: Bearer ...` в локальном конфиге, вне Git. Храните токен в защищённом файле (например, `~/.config/readora/glitchtip-kilo-readonly.token`, режим `600`) и ограничьте права самого конфига: `chmod 600 ~/.config/kilo/kilo.jsonc`. Подключение к реальному серверу проверяется после его установки. Инструменты анализа производительности и логов потребуют соответствующих данных. Полное описание интеграции и MCP — в [error-monitoring.md](error-monitoring.md). См. [документацию MCP](https://glitchtip.com/documentation/mcp).
