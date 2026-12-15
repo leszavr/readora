@@ -262,6 +262,12 @@ if (hasClientDist && homeRenderer) {
 const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (res.headersSent) return;
   const message = err instanceof Error ? err.message : "Ошибка сервера";
+  // CORS-отклонения — ожидаемое поведение, не ошибка приложения
+  if (message === "CORS origin is not allowed") {
+    logger.warn({ origin: _req.headers.origin }, "CORS origin rejected");
+    res.status(403).json({ error: "Origin not allowed" });
+    return;
+  }
   if (message.includes("File too large")) {
     res.status(413).json({ error: "Файл слишком большой" });
     return;
