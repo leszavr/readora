@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import AdminMetrika from "@/pages/admin/AdminMetrika";
 
 type AnalyticsRange = 7 | 30 | 90;
 
@@ -193,6 +195,12 @@ export default function AdminAnalytics() {
   }));
 
   return (
+    <Tabs defaultValue="readora" className="space-y-6">
+      <TabsList>
+        <TabsTrigger value="readora">Системная аналитика</TabsTrigger>
+        <TabsTrigger value="metrika">Яндекс Метрика</TabsTrigger>
+      </TabsList>
+      <TabsContent value="readora" className="space-y-6">
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -560,6 +568,11 @@ export default function AdminAnalytics() {
 
       <UsersDetailDialog open={usersOpen} onOpenChange={setUsersOpen} days={days} />
     </div>
+      </TabsContent>
+      <TabsContent value="metrika">
+        <AdminMetrika />
+      </TabsContent>
+    </Tabs>
   );
 }
 

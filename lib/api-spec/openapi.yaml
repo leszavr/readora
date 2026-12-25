@@ -1158,6 +1158,60 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /admin/metrika:
+    get:
+      operationId: getAdminMetrika
+      tags: [admin]
+      summary: Yandex Metrika dashboard aggregates (system admins only)
+      parameters:
+        - name: period
+          in: query
+          schema:
+            type: string
+            enum: [today, yesterday, "7", "30", "90", custom]
+            default: "30"
+        - name: date1
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: date2
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminMetrika"
+        "400":
+          description: Invalid period or date range
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: System administrator access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Yandex Metrika integration is not configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "502":
+          description: Yandex Metrika API request failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /admin/feedback:
     get:
       operationId: getAdminFeedback
@@ -4360,6 +4414,109 @@ components:
             $ref: "#/components/schemas/AdminAnalyticsDailyTrend"
         provisionalCurrentDay:
           $ref: "#/components/schemas/AdminAnalyticsDailyTrend"
+
+    AdminMetrika:
+      type: object
+      required: [counterId, counterUrl, rangeStart, rangeEnd, periodLabel, summary, trend, sources, pages, devices, browsers, dataLagSeconds, sampled, containsSensitiveData]
+      properties:
+        counterId:
+          type: string
+        counterUrl:
+          type: string
+          format: uri
+        rangeStart:
+          type: string
+          format: date
+        rangeEnd:
+          type: string
+          format: date
+        periodLabel:
+          type: string
+        summary:
+          $ref: "#/components/schemas/AdminMetrikaSummary"
+        trend:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminMetrikaTrendPoint"
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminMetrikaRow"
+        pages:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminMetrikaPage"
+        devices:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminMetrikaRow"
+        browsers:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminMetrikaRow"
+        dataLagSeconds:
+          type: integer
+          minimum: 0
+        sampled:
+          type: boolean
+        containsSensitiveData:
+          type: boolean
+
+    AdminMetrikaSummary:
+      type: object
+      required: [visits, users, pageviews, bounceRate, avgVisitDurationSeconds]
+      properties:
+        visits:
+          type: number
+        users:
+          type: number
+        pageviews:
+          type: number
+        bounceRate:
+          type: number
+        avgVisitDurationSeconds:
+          type: number
+
+    AdminMetrikaTrendPoint:
+      type: object
+      required: [date, visits, users, pageviews, bounceRate, pageDepth, avgVisitDurationSeconds]
+      properties:
+        date:
+          type: string
+        visits:
+          type: number
+        users:
+          type: number
+        pageviews:
+          type: number
+        bounceRate:
+          type: number
+        pageDepth:
+          type: number
+        avgVisitDurationSeconds:
+          type: number
+
+    AdminMetrikaRow:
+      type: object
+      required: [name, visits, users]
+      properties:
+        name:
+          type: string
+        visits:
+          type: number
+        users:
+          type: number
+
+    AdminMetrikaPage:
+      type: object
+      required: [name, pageviews, users]
+      properties:
+        name:
+          type: string
+        pageviews:
+          type: number
+        users:
+          type: number
 
     AdminAnalyticsUnverifiedAccounts:
       type: object

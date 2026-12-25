@@ -26,6 +26,7 @@
 | Переменная | Назначение |
 |---|---|
 | `YANDEX_CLIENT_ID` / `YANDEX_CLIENT_SECRET` | Yandex OAuth: вход + Яндекс.Диск (scope `cloud_api:disk.read`) |
+| `YANDEX_METRIKA_TOKEN` / `METRIKA_COUNTER_ID` | API Яндекс Метрики: только чтение счётчика (`metrika:read`) |
 | `VK_CLIENT_ID` / `VK_CLIENT_SERVICE_TOKEN` | VK ID OAuth |
 | `EXTERNAL_STORAGE_ENCRYPTION_KEY` | 64 hex-символа, AES-256-GCM для кредов внешних хранилищ |
 | `ADMIN_EMAIL` / `ADMIN_USERNAME` / `ADMIN_PASSWORD` | Одноразовый запуск `create-superadmin` |

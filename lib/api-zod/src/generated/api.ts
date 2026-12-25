@@ -1004,6 +1004,69 @@ export const GetAdminAnalyticsUsersResponse = zod.object({
 
 
 /**
+ * @summary Yandex Metrika dashboard aggregates (system admins only)
+ */
+export const getAdminMetrikaQueryPeriodDefault = `30`;
+
+export const GetAdminMetrikaQueryParams = zod.object({
+  "period": zod.enum(['today', 'yesterday', '7', '30', '90', 'custom']).default(getAdminMetrikaQueryPeriodDefault),
+  "date1": zod.date().optional(),
+  "date2": zod.date().optional()
+})
+
+export const getAdminMetrikaResponseDataLagSecondsMin = 0;
+
+
+
+export const GetAdminMetrikaResponse = zod.object({
+  "counterId": zod.string(),
+  "counterUrl": zod.string().url(),
+  "rangeStart": zod.coerce.date(),
+  "rangeEnd": zod.coerce.date(),
+  "periodLabel": zod.string(),
+  "summary": zod.object({
+  "visits": zod.number(),
+  "users": zod.number(),
+  "pageviews": zod.number(),
+  "bounceRate": zod.number(),
+  "avgVisitDurationSeconds": zod.number()
+}),
+  "trend": zod.array(zod.object({
+  "date": zod.string(),
+  "visits": zod.number(),
+  "users": zod.number(),
+  "pageviews": zod.number(),
+  "bounceRate": zod.number(),
+  "pageDepth": zod.number(),
+  "avgVisitDurationSeconds": zod.number()
+})),
+  "sources": zod.array(zod.object({
+  "name": zod.string(),
+  "visits": zod.number(),
+  "users": zod.number()
+})),
+  "pages": zod.array(zod.object({
+  "name": zod.string(),
+  "pageviews": zod.number(),
+  "users": zod.number()
+})),
+  "devices": zod.array(zod.object({
+  "name": zod.string(),
+  "visits": zod.number(),
+  "users": zod.number()
+})),
+  "browsers": zod.array(zod.object({
+  "name": zod.string(),
+  "visits": zod.number(),
+  "users": zod.number()
+})),
+  "dataLagSeconds": zod.number().min(getAdminMetrikaResponseDataLagSecondsMin),
+  "sampled": zod.boolean(),
+  "containsSensitiveData": zod.boolean()
+})
+
+
+/**
  * @summary Feedback survey statistics with filters (system admins only)
  */
 export const getAdminFeedbackQueryDaysDefault = `all`;

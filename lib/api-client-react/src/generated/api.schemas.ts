@@ -1447,6 +1447,54 @@ export interface AdminAnalytics {
   provisionalCurrentDay: AdminAnalyticsDailyTrend;
 }
 
+export interface AdminMetrikaSummary {
+  visits: number;
+  users: number;
+  pageviews: number;
+  bounceRate: number;
+  avgVisitDurationSeconds: number;
+}
+
+export interface AdminMetrikaTrendPoint {
+  date: string;
+  visits: number;
+  users: number;
+  pageviews: number;
+  bounceRate: number;
+  pageDepth: number;
+  avgVisitDurationSeconds: number;
+}
+
+export interface AdminMetrikaRow {
+  name: string;
+  visits: number;
+  users: number;
+}
+
+export interface AdminMetrikaPage {
+  name: string;
+  pageviews: number;
+  users: number;
+}
+
+export interface AdminMetrika {
+  counterId: string;
+  counterUrl: string;
+  rangeStart: string;
+  rangeEnd: string;
+  periodLabel: string;
+  summary: AdminMetrikaSummary;
+  trend: AdminMetrikaTrendPoint[];
+  sources: AdminMetrikaRow[];
+  pages: AdminMetrikaPage[];
+  devices: AdminMetrikaRow[];
+  browsers: AdminMetrikaRow[];
+  /** @minimum 0 */
+  dataLagSeconds: number;
+  sampled: boolean;
+  containsSensitiveData: boolean;
+}
+
 export interface AdminAnalyticsUserRow {
   userId: number;
   username: string;
@@ -1853,6 +1901,24 @@ export const GetAdminAnalyticsUsersDays = {
   NUMBER_7: 7,
   NUMBER_30: 30,
   NUMBER_90: 90,
+} as const;
+
+export type GetAdminMetrikaParams = {
+period?: GetAdminMetrikaPeriod;
+date1?: string;
+date2?: string;
+};
+
+export type GetAdminMetrikaPeriod = typeof GetAdminMetrikaPeriod[keyof typeof GetAdminMetrikaPeriod];
+
+
+export const GetAdminMetrikaPeriod = {
+  today: 'today',
+  yesterday: 'yesterday',
+  NUMBER_7: '7',
+  NUMBER_30: '30',
+  NUMBER_90: '90',
+  custom: 'custom',
 } as const;
 
 export type GetAdminFeedbackParams = {

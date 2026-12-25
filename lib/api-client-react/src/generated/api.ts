@@ -31,6 +31,7 @@ import type {
   AdminControlExternalSyncJobBody,
   AdminErrorsSummary,
   AdminExternalStorageStats,
+  AdminMetrika,
   AdminResetExternalStorageCache200,
   AdminStats,
   AdminUser,
@@ -88,6 +89,7 @@ import type {
   GetAdminAnalyticsParams,
   GetAdminAnalyticsUsersParams,
   GetAdminFeedbackParams,
+  GetAdminMetrikaParams,
   GetExternalStorageFeatureStatus200,
   GetPopularBooksParams,
   GiftEdition,
@@ -3809,6 +3811,90 @@ export function useGetAdminAnalyticsUsers<TData = Awaited<ReturnType<typeof getA
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetAdminAnalyticsUsersQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetAdminMetrikaUrl = (params?: GetAdminMetrikaParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/metrika?${stringifiedParams}` : `/api/admin/metrika`
+}
+
+/**
+ * @summary Yandex Metrika dashboard aggregates (system admins only)
+ */
+export const getAdminMetrika = async (params?: GetAdminMetrikaParams, options?: RequestInit): Promise<AdminMetrika> => {
+
+  return customFetch<AdminMetrika>(getGetAdminMetrikaUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminMetrikaQueryKey = (params?: GetAdminMetrikaParams,) => {
+    return [
+    `/api/admin/metrika`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAdminMetrikaQueryOptions = <TData = Awaited<ReturnType<typeof getAdminMetrika>>, TError = ErrorType<ErrorResponse>>(params?: GetAdminMetrikaParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminMetrika>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminMetrikaQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminMetrika>>> = ({ signal }) => getAdminMetrika(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminMetrika>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAdminMetrikaQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminMetrika>>>
+export type GetAdminMetrikaQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Yandex Metrika dashboard aggregates (system admins only)
+ */
+
+export function useGetAdminMetrika<TData = Awaited<ReturnType<typeof getAdminMetrika>>, TError = ErrorType<ErrorResponse>>(
+ params?: GetAdminMetrikaParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminMetrika>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAdminMetrikaQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
