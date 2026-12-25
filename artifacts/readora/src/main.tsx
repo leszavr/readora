@@ -5,6 +5,7 @@ import { AboutPage } from "@/components/AboutPage";
 import { AppProviders } from "@/components/AppProviders";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { FeedbackPrompt } from "@/components/FeedbackPrompt";
+import { YandexMetrikaTracker } from "@/components/YandexMetrikaTracker";
 import { LandingPage } from "@/components/LandingPage";
 import type { LandingData } from "@/landing-data";
 import { initErrorMonitoring } from "@/lib/error-monitoring";
@@ -49,6 +50,7 @@ if (landingData) {
     <ErrorBoundary>
       <AppProviders>
         <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+          <YandexMetrikaTracker />
           <FeedbackPrompt />
           <LandingPage
             popularBooks={landingData.popularBooks}
@@ -65,6 +67,7 @@ if (landingData) {
     <ErrorBoundary>
       <AppProviders>
         <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+          <YandexMetrikaTracker />
           <FeedbackPrompt />
           <AboutPage />
         </WouterRouter>

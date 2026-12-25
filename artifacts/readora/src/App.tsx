@@ -5,6 +5,7 @@ import { AboutPage } from "@/components/AboutPage";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { FeedbackPrompt } from "@/components/FeedbackPrompt";
 import { MaintenanceOverlay } from "@/components/MaintenanceOverlay";
+import { YandexMetrikaTracker } from "@/components/YandexMetrikaTracker";
 import { useMaintenanceStatus } from "@/hooks/use-maintenance-status";
 import { useLocation } from "wouter";
 
@@ -66,6 +67,7 @@ function App() {
     <ErrorBoundary>
       <AppProviders>
         <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+          <YandexMetrikaTracker />
           <MaintenanceGate />
           <FeedbackPrompt />
           <Router />

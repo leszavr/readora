@@ -124,8 +124,10 @@ app.use(
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
-      imgSrc: ["'self'", "data:", "blob:"],
-      ...(browserMonitoringOrigin ? { connectSrc: ["'self'", browserMonitoringOrigin] } : {}),
+      scriptSrc: ["'self'", "https://mc.yandex.ru"],
+      connectSrc: ["'self'", "https://mc.yandex.ru", ...(browserMonitoringOrigin ? [browserMonitoringOrigin] : [])],
+      imgSrc: ["'self'", "data:", "blob:", "https://mc.yandex.ru"],
+      frameSrc: ["'self'", "https://mc.yandex.ru"],
     },
   },
 }));

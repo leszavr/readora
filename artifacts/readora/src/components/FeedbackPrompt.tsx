@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { FEEDBACK_PROMPT_OPEN_EVENT } from "@/lib/feedback-prompt";
+import { setMetrikaWebvisorPaused } from "@/lib/yandex-metrika";
 import { ReferralShareCard, REFERRAL_SHARE_SHOWN_KEY } from "@/components/ReferralShareCard";
 import { CheckCircle2, Loader2, MessageSquareText, Star, X } from "lucide-react";
 
@@ -51,6 +52,10 @@ export function FeedbackPrompt() {
   });
   const submitMutation = useSubmitFeedbackSurvey();
 
+  useEffect(() => {
+    setMetrikaWebvisorPaused(open);
+  }, [open]);
+
   const resetForm = useCallback(() => {
     setRating(0);
     setPainPoints([]);
@@ -67,12 +72,14 @@ export function FeedbackPrompt() {
     if (automaticallyOpenedForUserId.current === user.id) return;
     automaticallyOpenedForUserId.current = user.id;
     resetForm();
+    setMetrikaWebvisorPaused(true);
     setOpen(true);
   }, [eligibility?.shouldShow, location, resetForm, user]);
 
   useEffect(() => {
     const onRequestOpen = () => {
       resetForm();
+      setMetrikaWebvisorPaused(true);
       setOpen(true);
     };
     window.addEventListener(FEEDBACK_PROMPT_OPEN_EVENT, onRequestOpen);
