@@ -68,7 +68,8 @@ router.get("/admin/metrika", requireSystemAdmin, async (req, res): Promise<void>
         sort: "-ym:s:visits",
       })),
       fetchMetrikaReport(token, counterId, range.date1, range.date2, new URLSearchParams({
-        preset: "popular",
+        dimensions: "ym:pv:URLHash",
+        metrics: "ym:pv:pageviews,ym:pv:users",
         limit: "10",
         sort: "-ym:pv:pageviews",
       })),

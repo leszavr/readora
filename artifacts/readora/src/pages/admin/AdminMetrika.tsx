@@ -266,7 +266,7 @@ export default function AdminMetrika() {
           <CardContent><HorizontalRows rows={data.sources} dataKey="visits" /></CardContent>
         </Card>
         <Card>
-          <CardHeader className="pb-3"><CardTitle>Популярные страницы</CardTitle><CardDescription>Нормализованные хеши путей, параметры страниц не передаются.</CardDescription></CardHeader>
+          <CardHeader className="pb-3"><CardTitle>Популярные страницы</CardTitle><CardDescription>Полные адреса нормализованных страниц; параметры URL и приватные маршруты не передаются.</CardDescription></CardHeader>
           <CardContent>
             {data.pages.length === 0 ? (
               <p className="py-8 text-center text-sm text-muted-foreground">Данных за выбранный период нет.</p>
