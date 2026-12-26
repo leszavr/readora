@@ -5,6 +5,18 @@ import { logger } from "../lib/logger";
 
 const router = Router();
 
+let metrikaQueue: Promise<void> = Promise.resolve();
+
+function enqueueMetrikaRequest<T>(task: () => Promise<T>): Promise<T> {
+  const run = metrikaQueue.then(task, task);
+  metrikaQueue = run.then(() => undefined, () => undefined);
+  return run;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 async function fetchMetrikaReport(
   token: string,
   counterId: string,
@@ -17,17 +29,27 @@ async function fetchMetrikaReport(
   params.set("date1", date1);
   params.set("date2", date2);
   params.set("timezone", "+03:00");
+  const url = `https://api-metrika.yandex.net/stat/v1/${reportPath}?${params.toString()}`;
 
-  const response = await fetch(`https://api-metrika.yandex.net/stat/v1/${reportPath}?${params.toString()}`, {
-    headers: { Authorization: `OAuth ${token}` },
-    signal: AbortSignal.timeout(15_000),
-  });
-  if (!response.ok) {
-    const body = await response.text().catch(() => "");
-    logger.warn({ statusCode: response.status, body: body.slice(0, 500) }, "Yandex Metrika report request failed");
-    throw new Error(`Yandex Metrika API returned ${response.status}`);
+  for (let attempt = 0; ; attempt++) {
+    const response = await enqueueMetrikaRequest(() => fetch(url, {
+      headers: { Authorization: `OAuth ${token}` },
+      signal: AbortSignal.timeout(15_000),
+    }));
+
+    if (response.status === 429 && attempt < 2) {
+      await response.body?.cancel().catch(() => undefined);
+      await sleep(500 * (attempt + 1));
+      continue;
+    }
+
+    if (!response.ok) {
+      const body = await response.text().catch(() => "");
+      logger.warn({ statusCode: response.status, body: body.slice(0, 500) }, "Yandex Metrika report request failed");
+      throw new Error(`Yandex Metrika API returned ${response.status}`);
+    }
+    return await response.json() as MetrikaReportResponse;
   }
-  return await response.json() as MetrikaReportResponse;
 }
 
 router.get("/admin/metrika", requireSystemAdmin, async (req, res): Promise<void> => {
