@@ -36,9 +36,12 @@ export default function RegisterPage() {
   const emailTypoSuggestion =
     emailBlurred && email.includes("@") ? suggestEmailTypo(email.trim().toLowerCase()) : null;
 
+  // Возврат после регистрации (например, из гостевого ридера — сохранить книгу с прогрессом)
+  const redirectAfterRegister = new URLSearchParams(window.location.search).get("redirect");
+
   useEffect(() => {
-    if (isAuthenticated) navigate("/library");
-  }, [isAuthenticated]);
+    if (isAuthenticated) navigate(redirectAfterRegister?.startsWith("/") ? redirectAfterRegister : "/library");
+  }, [isAuthenticated]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const { mutate: doRegister, isPending, error } = useRegister({
     mutation: {
@@ -49,11 +52,11 @@ export default function RegisterPage() {
           navigate("/login?registered=true");
           return;
         }
-        
+
         // Email verification disabled - user is logged in
         qc.setQueryData(getGetMeQueryKey(), data.user);
         qc.invalidateQueries({ queryKey: getGetMeQueryKey() });
-        navigate("/library");
+        navigate(redirectAfterRegister?.startsWith("/") ? redirectAfterRegister : "/library");
       },
     },
   });

@@ -10,8 +10,8 @@
  */
 import { chromium } from "playwright-core";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import path from "node:path";
+import { findChromium } from "./e2e-chromium";
 
 const BASE_URL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
 const TEST_EMAIL = "reader.e2e@test.local";
@@ -39,10 +39,7 @@ const CYCLE_BOOK_B = SEEDED_BOOK_IDS[32] ?? 142; // Под струной
 const CYCLE_BOOK_C = SEEDED_BOOK_IDS[33] ?? 143; // Коготок Большого Взрыва
 const SAMPLE_PER_PHASE = 12;
 
-const chromiumPath = path.join(
-  homedir(),
-  ".cache/ms-playwright/chromium-1243/chrome-linux64/chrome",
-);
+const chromiumPath = findChromium();
 
 interface CheckResult {
   ok: boolean;

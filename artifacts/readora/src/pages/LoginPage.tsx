@@ -43,10 +43,12 @@ export default function LoginPage() {
   const emailVerified = params.get("verified") === "true";
   const deletionScheduled = params.get("deletion") === "scheduled";
   const deletionPendingParam = params.get("deletion") === "pending";
+  // Возврат после входа (например, из гостевого ридера — сохранить книгу с прогрессом)
+  const redirectAfterLogin = params.get("redirect");
 
   useEffect(() => {
-    if (isAuthenticated) navigate("/library");
-  }, [isAuthenticated]);
+    if (isAuthenticated) navigate(redirectAfterLogin?.startsWith("/") ? redirectAfterLogin : "/library");
+  }, [isAuthenticated]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // OAuth-вход привёл на /login?deletion=pending&until=...: показываем
   // экран блокировки сразу (сессия не создавалась).
@@ -73,7 +75,7 @@ export default function LoginPage() {
       onSuccess: (data) => {
         qc.setQueryData(getGetMeQueryKey(), data.user);
         qc.invalidateQueries({ queryKey: getGetMeQueryKey() });
-        navigate("/library");
+        navigate(redirectAfterLogin?.startsWith("/") ? redirectAfterLogin : "/library");
       },
       onError: (err) => {
         const errorData = err.data as {

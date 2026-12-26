@@ -295,6 +295,7 @@ async function getBookWithDetails(bookId: number, userId: number, giftEditionBoo
     uploadedAt: book.uploadedAt,
     hideFromPopular: book.hideFromPopular,
     isGiftEdition,
+    contentBookId: book.contentBookId ?? null,
   };
 }
 

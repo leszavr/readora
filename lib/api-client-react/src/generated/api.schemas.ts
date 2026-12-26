@@ -879,6 +879,11 @@ export interface Book {
   hideFromPopular?: boolean;
   /** Book belongs to a gift edition («Мировое достояние»), including its source book */
   isGiftEdition?: boolean;
+  /**
+     * Canonical gift edition book id this copy was cloned from (null for own books)
+     * @nullable
+     */
+  contentBookId?: number | null;
   uploadedAt: string;
 }
 
@@ -934,6 +939,7 @@ export interface AccountDeletionResult {
 }
 
 export interface PublicBook {
+  bookId: number;
   title: string;
   /** @nullable */
   author?: string | null;
@@ -1574,8 +1580,54 @@ export interface GiftEditionsAvailability {
   availableCount: number;
 }
 
-export interface GiftEditionsClaimResult {
-  added: number;
+export interface GiftEditionClaimResult {
+  /** Id of the user's library copy to open in the reader */
+  bookId: number;
+  added: boolean;
+}
+
+export type PublicGiftEditionFormat = typeof PublicGiftEditionFormat[keyof typeof PublicGiftEditionFormat];
+
+
+export const PublicGiftEditionFormat = {
+  fb2: 'fb2',
+  epub: 'epub',
+  mobi: 'mobi',
+  cbz: 'cbz',
+  txt: 'txt',
+  md: 'md',
+  html: 'html',
+} as const;
+
+export interface PublicGiftGenre {
+  id: number;
+  name: string;
+}
+
+export interface PublicGiftEdition {
+  bookId: number;
+  title: string;
+  /** @nullable */
+  author?: string | null;
+  /** @nullable */
+  description?: string | null;
+  coverUrl: string;
+  /** Canonical public catalog path with slug (/catalog/{bookId}-{slug}) */
+  catalogUrl: string;
+  addedAt: string;
+  genres: PublicGiftGenre[];
+  format?: PublicGiftEditionFormat;
+  /** @nullable */
+  language?: string | null;
+  /** @nullable */
+  publicationYear?: number | null;
+  chapterCount?: number;
+  wordCount?: number;
+}
+
+export interface PublicGiftEditionPage {
+  items: PublicGiftEdition[];
+  total: number;
 }
 
 export type GiftEditionFormat = typeof GiftEditionFormat[keyof typeof GiftEditionFormat];
@@ -1876,6 +1928,35 @@ export const ListBooksGroupBy = {
 export type GetPopularBooksParams = {
 limit?: number;
 };
+
+export type ListPublicGiftEditionsParams = {
+limit?: number;
+offset?: number;
+/**
+ * Search pattern for title or author
+ */
+q?: string;
+genreId?: number;
+sortBy?: ListPublicGiftEditionsSortBy;
+sortDir?: ListPublicGiftEditionsSortDir;
+};
+
+export type ListPublicGiftEditionsSortBy = typeof ListPublicGiftEditionsSortBy[keyof typeof ListPublicGiftEditionsSortBy];
+
+
+export const ListPublicGiftEditionsSortBy = {
+  createdAt: 'createdAt',
+  title: 'title',
+  author: 'author',
+} as const;
+
+export type ListPublicGiftEditionsSortDir = typeof ListPublicGiftEditionsSortDir[keyof typeof ListPublicGiftEditionsSortDir];
+
+
+export const ListPublicGiftEditionsSortDir = {
+  asc: 'asc',
+  desc: 'desc',
+} as const;
 
 export type GetAdminAnalyticsParams = {
 days?: GetAdminAnalyticsDays;

@@ -932,6 +932,132 @@ paths:
                 items:
                   $ref: "#/components/schemas/PublicBook"
 
+  /public/gift-editions:
+    get:
+      operationId: listPublicGiftEditions
+      tags: [books]
+      summary: List published gift editions (public catalog with pagination, search, genre filter and sorting)
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+        - name: offset
+          in: query
+          schema:
+            type: integer
+        - name: q
+          in: query
+          description: Search pattern for title or author
+          schema:
+            type: string
+        - name: genreId
+          in: query
+          schema:
+            type: integer
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+            enum: [createdAt, title, author]
+        - name: sortDir
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicGiftEditionPage"
+
+  /public/gift-editions/genres:
+    get:
+      operationId: listPublicGiftGenres
+      tags: [books]
+      summary: List genres used by published gift editions (public catalog filter options)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PublicGiftGenre"
+
+  /public/gift-editions/{bookId}:
+    get:
+      operationId: getPublicGiftEdition
+      tags: [books]
+      summary: Get a published gift edition metadata (guest reader)
+      parameters:
+        - name: bookId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicGiftEdition"
+        "404":
+          description: Edition not found
+
+  /public/gift-editions/{bookId}/chapters:
+    get:
+      operationId: listPublicGiftEditionChapters
+      tags: [books]
+      summary: List chapters of a published gift edition (guest reader)
+      parameters:
+        - name: bookId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Chapter"
+        "404":
+          description: Edition not found
+
+  /public/gift-editions/{bookId}/chapters/{chapterId}:
+    get:
+      operationId: getPublicGiftEditionChapter
+      tags: [books]
+      summary: Get chapter content of a published gift edition (guest reader)
+      parameters:
+        - name: bookId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: chapterId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChapterContent"
+        "404":
+          description: Edition or chapter not found
+
   /public/landing-book-covers/{id}:
     get:
       operationId: getLandingBookCover
@@ -2187,18 +2313,30 @@ paths:
               schema:
                 $ref: "#/components/schemas/GiftEditionsAvailability"
 
-  /gift-editions/claim:
+  /gift-editions/claim/{bookId}:
     post:
-      operationId: claimGiftEditions
+      operationId: claimGiftEdition
       tags: [books]
-      summary: Add missing published gift editions to the current user's library
+      summary: Add a single published gift edition to the current user's library (or return the existing copy)
+      parameters:
+        - name: bookId
+          in: path
+          required: true
+          schema:
+            type: integer
       responses:
         "200":
           description: OK
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/GiftEditionsClaimResult"
+                $ref: "#/components/schemas/GiftEditionClaimResult"
+        "404":
+          description: Gift edition not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   /admin/gift-editions:
     get:
@@ -3976,6 +4114,9 @@ components:
         isGiftEdition:
           type: boolean
           description: Book belongs to a gift edition («Мировое достояние»), including its source book
+        contentBookId:
+          type: ["integer", "null"]
+          description: Canonical gift edition book id this copy was cloned from (null for own books)
         uploadedAt:
           type: string
           format: date-time
@@ -4065,8 +4206,10 @@ components:
 
     PublicBook:
       type: object
-      required: [title, coverUrl]
+      required: [bookId, title, coverUrl]
       properties:
+        bookId:
+          type: integer
         title:
           type: string
         author:
@@ -4906,12 +5049,71 @@ components:
         availableCount:
           type: integer
 
-    GiftEditionsClaimResult:
+    GiftEditionClaimResult:
       type: object
-      required: [added]
+      required: [bookId, added]
       properties:
-        added:
+        bookId:
           type: integer
+          description: Id of the user's library copy to open in the reader
+        added:
+          type: boolean
+
+    PublicGiftEdition:
+      type: object
+      required: [bookId, title, coverUrl, catalogUrl, addedAt, genres]
+      properties:
+        bookId:
+          type: integer
+        title:
+          type: string
+        author:
+          type: ["string", "null"]
+        description:
+          type: ["string", "null"]
+        coverUrl:
+          type: string
+        catalogUrl:
+          type: string
+          description: Canonical public catalog path with slug (/catalog/{bookId}-{slug})
+        addedAt:
+          type: string
+          format: date-time
+        genres:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicGiftGenre"
+        format:
+          type: string
+          enum: [fb2, epub, mobi, cbz, txt, md, html]
+        language:
+          type: ["string", "null"]
+        publicationYear:
+          type: ["integer", "null"]
+        chapterCount:
+          type: integer
+        wordCount:
+          type: integer
+
+    PublicGiftEditionPage:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicGiftEdition"
+        total:
+          type: integer
+
+    PublicGiftGenre:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
 
     GiftEdition:
       type: object

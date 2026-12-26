@@ -82,6 +82,44 @@
     }
     .tag.admin { background: #EDE7F6; color: #4527A0; }
     .tag.server { background: #E8F5E9; color: #1B5E20; }
+    /* Сгруппированная запись дня: содержимое свёрнуто, раскрывается по клику (как FAQ на /about) */
+    .entry-group {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+    }
+    .entry-group summary {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .entry-group summary::-webkit-details-marker { display: none; }
+    .entry-group summary::after {
+      content: "";
+      flex-shrink: 0;
+      width: 9px;
+      height: 9px;
+      margin-top: 8px;
+      border-right: 2px solid var(--muted);
+      border-bottom: 2px solid var(--muted);
+      transform: rotate(45deg);
+      transition: transform 0.2s ease;
+    }
+    .entry-group[open] summary::after { transform: rotate(-135deg); margin-top: 12px; }
+    .entry-group summary:hover .title { color: var(--accent); }
+    .entry-group summary .tag { margin: 0 0 0 6px; }
+    .entry-group summary .title { margin-bottom: 0; }
+    .entry-group.milestone { border-color: var(--milestone); }
+    .entry-group .group-body { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+    .group-section { margin-bottom: 16px; }
+    .group-section:last-child { margin-bottom: 0; }
+    .group-section .section-title { font-size: 14px; font-weight: 600; margin: 0 0 6px; color: var(--text); }
+    .group-section .section-title .tag { margin: 0 0 0 6px; }
+    .group-section .feat { font-size: 14px; }
     .note {
       margin-top: 28px;
       padding: 14px 18px;
@@ -109,137 +147,242 @@
 
       <div class="timeline">
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">26 декабря 2026</p>
-          <p class="title">Стабильная загрузка Яндекс Метрики в админке <span class="tag admin">админ</span> <span class="tag server">сервер</span></p>
-          <ul class="feat">
-            <li>Запросы к API Яндекс Метрики выполняются последовательно с повтором при лимите параллельных запросов, поэтому при открытии вкладки и смене периода больше не появляется ошибка загрузки.</li>
-          </ul>
-        </div>
-      </div>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">26 декабря 2026</p>
+            <p class="title">Каталог подарочных книг, чтение без регистрации и SEO-страницы глав</p>
+          </div>
+        </summary>
+        <div class="group-body">
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">25 декабря 2026</p>
-          <p class="title">Читаемые URL в отчёте популярных страниц <span class="tag admin">админ</span></p>
+          <div class="group-section">
+            <p class="section-title">Публичный каталог произведений из общественного достояния</p>
+            <ul class="feat">
+              <li>Появился каталог /catalog: поиск по названию и автору, фильтр по жанру, сортировка (дата добавления/название/автор, по возрастанию/убыванию), группировка по жанрам и авторам, вид сетка/список и панель фильтров на мобильных — как в библиотеке пользователя.</li>
+              <li>Карточки каталога — как в библиотеке: кнопка «Читать» сразу открывает ридер, клик по карточке ведёт на страницу книги. Страница книги повторяет библиотечную: обложка, бейджи метаданных (формат, язык, год, главы, объём), жанры, описание с открытием полного текста в окне при обрезке.</li>
+              <li>Баннер «Получить книги» в библиотеке заменён на ссылку «Открыть каталог»: массовое добавление всех изданий заменено точечным.</li>
+            </ul>
+          </div>
+
+          <div class="group-section">
+            <p class="section-title">Чтение без регистрации и сохранение прогресса</p>
+            <ul class="feat">
+              <li>Книги с лендинга и каталога открываются в ридере прямо из браузера — без регистрации. Прогресс и настройки чтения гостя сохраняются локально; при выходе из ридера (в том числе при намерении закрыть вкладку) предлагается зарегистрироваться и перенести книгу с текущим прогрессом в библиотеку.</li>
+              <li>Зарегистрированным пользователям книга из каталога добавляется в библиотеку автоматически при первом открытии. При регистрации выдаётся не более 12 новейших подарочных книг, остальные доступны в каталоге.</li>
+            </ul>
+          </div>
+
+          <div class="group-section">
+            <p class="section-title">SEO и производительность <span class="tag server">сервер</span></p>
+            <ul class="feat">
+              <li>Для поисковых систем добавлены страницы каждой главы с полным текстом и читаемые кириллические адреса (/catalog/книга-название, /catalog/книга-название/chapter/глава) с каноническими URL и 301-редиректами со старых ссылок. Все страницы включены в sitemap.xml.</li>
+              <li>Контент глав отдаётся с длительным кэшем, горячие главы держатся в серверном кэше — устойчивость к одновременному наплыву читателей.</li>
+              <li>Яндекс Метрика учитывает страницы каталога как публичные (с вебвизором), в отчётах пути отображаются читаемыми, без percent-кодирования.</li>
+              <li>Серверный бандл собран с minify: 6,6 МБ → 3,9 МБ.</li>
+            </ul>
+          </div>
+
+          <div class="group-section">
+            <p class="section-title">Админка <span class="tag admin">админ</span> <span class="tag server">сервер</span></p>
+            <ul class="feat">
+              <li>Запросы к API Яндекс Метрики выполняются последовательно с повтором при лимите параллельных запросов: при открытии вкладки и смене периода больше не появляется ошибка загрузки.</li>
+            </ul>
+          </div>
+
+          <div class="group-section">
+            <p class="section-title">Автоматическая проверка каталога <span class="tag server">сервер</span></p>
+            <ul class="feat">
+              <li>Добавлены E2E-скрипты в <code>scripts/</code>: проверка каталога по HTTP (API, SSR-страницы, слаги и редиректы, sitemap, 404, кэш) и браузерные сценарии (гость: каталог → ридер → прогресс → предложение регистрации; авторизованный: автоматическое добавление книги; перенос прогресса после входа). Команды: <code>pnpm --filter @workspace/scripts run e2e:catalog:http</code> и <code>e2e:catalog:ui</code>.</li>
+              <li>Исправлены два дефекта, найденные автоматизацией: кнопка «Читать» и клик по карточке каталога не открывали ридер и страницу книги (каталог — SSR-страница вне SPA-роутов, переходы заменены на обычные ссылки); гостю не показывалось предложение сохранить книгу при выходе (признак прогресса не обновлялся реактивно).</li>
+              <li>E2E-скрипты заметок и закладок: путь к Chromium больше не привязан к конкретной версии — используется установленный браузер.</li>
+            </ul>
+          </div>
+
+          <div class="group-section">
+            <p class="section-title">Документация</p>
+            <ul class="feat">
+              <li>Полный changelog переведён на свёрнутые записи (все записи закрыты по умолчанию, раскрываются по клику) и восстановлена сломанная разметка записи «История чтения».</li>
+              <li>Добавлено Markdown-зеркало <code>docs/changelog.md</code> для чтения в документации и на GitHub; генерируется командой <code>pnpm run changelog:md</code>.</li>
+            </ul>
+          </div>
+
+        </div>
+      </details>
+
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">25 декабря 2026</p>
+            <p class="title">Читаемые URL в отчёте популярных страниц <span class="tag admin">админ</span></p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>В админ-аналитике страницы группируются по полному URL нормализованного маршрута, а не по общему родительскому пути.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">25 декабря 2026</p>
-          <p class="title">Яндекс Метрика в админ-аналитике <span class="tag admin">админ</span></p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">25 декабря 2026</p>
+            <p class="title">Яндекс Метрика в админ-аналитике <span class="tag admin">админ</span></p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Во вкладке «Аналитика» появилась вкладка «Яндекс Метрика»: посещаемость, источники, популярные страницы, устройства и браузеры с периодами за 7/30/90 дней и произвольные даты.</li>
             <li>Токен и счётчик Метрики читаются только сервером; админка содержит прямую ссылку на dashboard счётчика.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">25 декабря 2026</p>
-          <p class="title">Надёжный запуск dev-сети Docker <span class="tag server">сервер</span></p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">25 декабря 2026</p>
+            <p class="title">Надёжный запуск dev-сети Docker <span class="tag server">сервер</span></p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Для локальной сети Compose задан отдельный CIDR: запуск PostgreSQL больше не зависит от автоматического выбора подсети Docker, исчерпавшегося из-за сетевых маршрутов хоста.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">25 декабря 2026</p>
-          <p class="title">Яндекс.Метрика для статистики посещаемости <span class="tag admin">админ</span></p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">25 декабря 2026</p>
+            <p class="title">Яндекс.Метрика для статистики посещаемости <span class="tag admin">админ</span></p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Подключён SPA-счётчик Метрики с ручной отправкой просмотров и нормализацией URL без идентификаторов книг и параметров.</li>
             <li>Вебвизор ограничен общедоступными страницами; политика конфиденциальности описывает собираемые технические данные и цель аналитики.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">15 декабря 2026</p>
-          <p class="title">CORS-отклонения больше не засоряют мониторинг <span class="tag server">сервер</span></p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">15 декабря 2026</p>
+            <p class="title">CORS-отклонения больше не засоряют мониторинг <span class="tag server">сервер</span></p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Запросы с недопустимым <code>Origin</code> теперь получают корректный ответ <code>403</code> вместо <code>500</code> и не отправляются в GlitchTip — только логируются для диагностики.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">9 декабря 2026</p>
-          <p class="title">Устранение шума в мониторинге ошибок и гонки в аналитике <span class="tag server">сервер</span></p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">9 декабря 2026</p>
+            <p class="title">Устранение шума в мониторинге ошибок и гонки в аналитике <span class="tag server">сервер</span></p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Вставка читательских сессий аналитики стала идемпотентной (<code>ON CONFLICT DO NOTHING</code> по <code>session_id</code>): параллельные батчи событий одного клиента больше не завершаются 500 при гонке <code>SELECT→INSERT</code>.</li>
             <li>Браузерные события ошибок со стеком целиком из чужого кода (инжект-скрипты расширений браузера) отбрасываются санитайзером до отправки в GlitchTip — проект больше не засоряется внешним шумом.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">9 декабря 2026</p>
-          <p class="title">Документация GlitchTip и MCP-сервера <span class="tag admin">админ</span></p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">9 декабря 2026</p>
+            <p class="title">Документация GlitchTip и MCP-сервера <span class="tag admin">админ</span></p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Добавлен документ <code>docs/error-monitoring.md</code>: отправка ошибок через Sentry SDK, санитизация событий, сводка в админке и подключение MCP-сервера GlitchTip в Kilo.</li>
             <li>Описаны read-only токен, ограничение прав локального <code>kilo.jsonc</code>, перечень MCP-инструментов и диагностика типовых проблем.</li>
             <li>Раздел MCP в <code>docs/configuration.md</code> дополнен ссылкой на новый документ и требованием защищать локальный конфиг с заголовком авторизации.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">7 декабря 2026</p>
-          <p class="title">Мониторинг ошибок Readora <span class="tag admin">админ</span></p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">7 декабря 2026</p>
+            <p class="title">Мониторинг ошибок Readora <span class="tag admin">админ</span></p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>В панели управления появился отдельный раздел «Мониторинг ошибок» для системных администраторов.</li>
             <li>При подключённом GlitchTip раздел показывает нерешённые группы ошибок, новые за последние 24 часа и самые частые ошибки со ссылками на диагностику.</li>
             <li>Сбор ошибок браузера и API включается отдельно в настройках развёртывания.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">27 ноября 2026</p>
-          <p class="title">Исправлена загрузка FB2 с «нестандартными» обложками</p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">27 ноября 2026</p>
+            <p class="title">Исправлена загрузка FB2 с «нестандартными» обложками</p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Часть книг FB2 не загружалась с ошибкой «Input buffer contains unsupported image format»: обложка из тега coverpage не находилась, и вместо неё для конвертации бралась первая попавшаяся картинка файла — часто BMP или файл с битыми данными, который конвертер не принимает.</li>
             <li>Теперь обложка всегда берётся из coverpage, как задумано форматом; оригинальная обложка книги конвертируется в WEBP как обычно.</li>
             <li>Дополнительно: если обложка внутри книги всё же повреждена, книга загружается без обложки вместо полной ошибки загрузки. Книга больше не теряется из-за картинки.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">26 ноября 2026</p>
-          <p class="title">Устойчивый старт сервера при недоступной БД <span class="tag server">сервер</span></p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">26 ноября 2026</p>
+            <p class="title">Устойчивый старт сервера при недоступной БД <span class="tag server">сервер</span></p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>После перезагрузки сервера контейнер приложения падал мгновенно, если база данных ещё не поднялась: ошибка DNS заставляла миграции завершаться сразу, Swarm пересоздавал контейнер каждые ~5 секунд, а лавина запросов к Docker Hub исчерпывала анонимный rate limit и блокировала загрузку образа PostgreSQL.</li>
             <li>Миграции при старте контейнера теперь ждут базу с нарастающими паузами (2 с, удвоение, потолок 30 с, суммарно до 30 минут; настраивается переменной MIGRATE_DB_WAIT_MS). Контейнер переживает долгий старт БД без пересозданий, сайт поднимается сам.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">25 ноября 2026</p>
-          <p class="title">Аналитика вкладки «Заметки и закладки» <span class="tag server">сервер</span></p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">25 ноября 2026</p>
+            <p class="title">Аналитика вкладки «Заметки и закладки» <span class="tag server">сервер</span></p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Просмотр вкладки «Заметки и закладки» отправлял событие с режимом «annotations», которого не было в серверном перечислении. Из-за этого отклонялся весь пакет событий аналитики (до 50 событий), включая попадавшие в него события читалки.</li>
             <li>Значение «annotations» добавлено в перечисление на сервере; пакеты с ним принимаются и сохраняются.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">25 ноября 2026</p>
+            <p class="title">История чтения <span class="tag server">сервер</span></p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>В «Моей библиотеке» появилась вкладка «История чтения» — список прочитанных книг с датой завершения. Каждое завершение книги сохраняется отдельной записью, «Читать снова» её не удаляет.</li>
             <li>История независима от библиотеки: запись остаётся и после удаления книги — вместе с названием, автором и обложкой.</li>
@@ -250,136 +393,184 @@
             <li><span class="tag server">сервер</span> Миграция 0034: таблица reading_history; записи создаёт триггер на reading_progress при переходе статуса в finished. Обложки не удаляются, пока на них ссылается хотя бы одна запись истории.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">24 ноября 2026</p>
-          <p class="title">Точный счётчик непрочитанных оповещений <span class="tag server">сервер</span></p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">24 ноября 2026</p>
+            <p class="title">Точный счётчик непрочитанных оповещений <span class="tag server">сервер</span></p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Счётчик на колокольчике теперь показывает реальное число всех непрочитанных оповещений: раньше в подсчёт входили только оповещения за последние 30 дней, поэтому число могло быть заниженным (например, 8 вместо 23).</li>
             <li>При 9 и более непрочитанных на бейдже отображается компактное «9+», при меньшем количестве — точное число.</li>
             <li>Счётчик обновляется автоматически без перезагрузки страницы.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">22 ноября 2026</p>
-          <p class="title">Автовосстановление после обновления сервера</p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">22 ноября 2026</p>
+            <p class="title">Автовосстановление после обновления сервера</p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Если после деплоя новой версии у пользователя в браузере оставалась старая (и из-за этого страница книги после выхода из ридера не загружалась), приложение теперь автоматически один раз перезагружается и продолжает работу вместо экрана ошибки.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">22 ноября 2026</p>
-          <p class="title">Публичная страница Changelog и SEO-исправления <span class="tag server">сервер</span></p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">22 ноября 2026</p>
+            <p class="title">Публичная страница Changelog и SEO-исправления <span class="tag server">сервер</span></p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Страница /changelog стала публичной: доступна без авторизации, корректно открывается по ссылкам из футера и страницы «О проекте» (раньше отдавала 404), добавлена в sitemap.xml с собственными title/description.</li>
             <li>API /api/announcements/changelog больше не требует авторизации.</li>
             <li>Удалён статический robots.txt во фронтенде, дублировавший серверный (в серверном есть ссылка на sitemap.xml).</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">19 ноября 2026</p>
-          <p class="title">Экран ошибки вместо белой страницы</p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">19 ноября 2026</p>
+            <p class="title">Экран ошибки вместо белой страницы</p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Если при отображении страницы происходит внутренняя ошибка, вместо пустого белого экрана показывается понятная страница с описанием ошибки и кнопкой перезагрузки.</li>
             <li>При переходе на страницу без авторизации — спиннер вместо пустого экрана до срабатывания редиректа на вход.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">19 ноября 2026</p>
-          <p class="title">Валидация формы оповещений <span class="tag admin">админ</span></p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">19 ноября 2026</p>
+            <p class="title">Валидация формы оповещений <span class="tag admin">админ</span></p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>В форме создания оповещения обязательный заголовок помечен звёздочкой: при попытке опубликовать без заголовка поле подсвечивается красным с пояснением, показывается уведомление об ошибке (раньше клик по «Опубликовать» молча ничего не делал).</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">19 ноября 2026</p>
-          <p class="title">Уведомления и навигация в футере</p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">19 ноября 2026</p>
+            <p class="title">Уведомления и навигация в футере</p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Клик по уведомлению в колокольчике открывает полный текст оповещения в модальном окне (раньше длинные уведомления были видны только обрезанными) — и помечает их прочитанными.</li>
             <li>Ссылка на Changelog перенесена из колокольчика в меню «Навигация» в футере, пункт «Профиль» оттуда убран.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">19 ноября 2026</p>
-          <p class="title">Индикация облачных книг в админке <span class="tag admin">админ</span></p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">19 ноября 2026</p>
+            <p class="title">Индикация облачных книг в админке <span class="tag admin">админ</span></p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>В списке книг админки облачные книги помечены иконкой облака перед названием: зелёная — связь с облаком владельца есть, красная перечёркнутая — связь разорвана.</li>
             <li>Для книг с разорванной связью с облаком кнопка «Скачать файл» отключена: вместо файла браузер сохранял JSON с ошибкой.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">17 ноября 2026</p>
-          <p class="title">Порекомендовать Readora <span class="tag server">сервер</span></p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">17 ноября 2026</p>
+            <p class="title">Порекомендовать Readora <span class="tag server">сервер</span></p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>После оценки сервиса в 5 звёзд появляется карточка «Порекомендуйте Readora» с кнопками Telegram, MAX, VK, копирования ссылки и отправки письмом.</li>
             <li>Ссылка персональная: регистрации по ней атрибутируются источником «referral» в админ-аналитике; события шаринга по каналам фиксируются в приватной аналитике (с согласия пользователя).</li>
             <li><span class="tag server">сервер</span> Миграция 0033: колонка users.referral_code (случайный код, выдаётся при первом шаринге) и значение «referral» для referral_source.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">17 ноября 2026</p>
-          <p class="title">Проверка email при регистрации <span class="tag server">сервер</span></p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">17 ноября 2026</p>
+            <p class="title">Проверка email при регистрации <span class="tag server">сервер</span></p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Регистрация с доменом, не принимающим почту (нет MX-записи, Null MX RFC 7505, зарезервированные домены вроде example.com), отклоняется с понятной ошибкой.</li>
             <li>При опечатке в популярном домене (gmail.ru, gmai.com, outlook.ru) сервер и форма регистрации предлагают исправленный вариант в один клик.</li>
             <li>При недоступности DNS регистрация не блокируется — срабатывает существующее подтверждение по ссылке.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">13 ноября 2026</p>
-          <p class="title">Независимые настройки секций и правки списков</p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">13 ноября 2026</p>
+            <p class="title">Независимые настройки секций и правки списков</p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Фильтры и настройки отображения теперь независимы для библиотеки, подарочных изданий и книжной полки — у каждой секции свои.</li>
             <li>Счётчик непрочитанных оповещений показывает точное число до 99 вместо «9+».</li>
             <li><span class="tag admin">админ</span> Пользователи в админке: сортировка по всем колонкам, группировка по роли, статусу (включая «на удалении») и статусу email; терминология фильтра статусов приведена в соответствие с бейджами таблицы.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">8 ноября 2026</p>
-          <p class="title">Оповещения: полный текст и автопрочтение</p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">8 ноября 2026</p>
+            <p class="title">Оповещения: полный текст и автопрочтение</p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Клик по оповещению открывает полное сообщение в модальном диалоге — текст больше не обрезается.</li>
             <li>Оповещение автоматически помечается прочитанным сразу после открытия.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">7–8 ноября 2026</p>
-          <p class="title">Оповещения, админка и подарочные издания <span class="tag admin">админ</span></p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">7–8 ноября 2026</p>
+            <p class="title">Оповещения, админка и подарочные издания <span class="tag admin">админ</span></p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Колокольчик: показ только непрочитанных, кнопка «Отметить все», ссылка «Весь Changelog» открывается с первого клика; ссылка на Changelog добавлена на страницу «О сервисе».</li>
             <li>Обзор админки: индикатор «Пользователей онлайн» с живым обновлением каждые 15 секунд (server-side presence, TTL 5 минут).</li>
@@ -387,22 +578,30 @@
             <li>Жёсткое ограничение подарочных изданий: издание создаётся только из собственной книги системного администратора; тумблер «Подарочное» скрыт для чужих книг; file-hash матчинг сохранён в пределах библиотеки админа.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">7 ноября 2026</p>
-          <p class="title">Лимитер аналитики <span class="tag server">сервер</span></p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">7 ноября 2026</p>
+            <p class="title">Лимитер аналитики <span class="tag server">сервер</span></p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>ipKeyGenerator в keyGenerator лимитера аналитики — устраняет ERR_ERL_KEY_GEN_IPV6 и закрывает обход лимита через разные записи IPv6.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry milestone">
-        <div class="card">
-          <p class="date">7 ноября 2026</p>
-          <p class="title">Оповещения и Changelog (миграция 0032)</p>
+      <details class="entry entry-group milestone">
+        <summary>
+          <div>
+            <p class="date">7 ноября 2026</p>
+            <p class="title">Оповещения и Changelog (миграция 0032)</p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Колокольчик рядом с аватаром на всех страницах: оповещения от платформы — новости, важная информация и анонсы обновлений; бейдж показывает число непрочитанных; оповещения подкрашиваются по цвету.</li>
             <li>Страница «Changelog» — полная история обновлений платформы из release-записей.</li>
@@ -411,22 +610,30 @@
             <li><span class="tag admin">админ</span> Поиск и объединение дубликатов книг в админке с переносом прогресса, закладок и заметок.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">6 ноября 2026</p>
-          <p class="title">Правообладателям</p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">6 ноября 2026</p>
+            <p class="title">Правообладателям</p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Уточнение про публичную подборку общественного достояния на странице для правообладателей.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry milestone">
-        <div class="card">
-          <p class="date">5 ноября 2026</p>
-          <p class="title">Безопасное удаление аккаунта (миграция 0031)</p>
+      <details class="entry entry-group milestone">
+        <summary>
+          <div>
+            <p class="date">5 ноября 2026</p>
+            <p class="title">Безопасное удаление аккаунта (миграция 0031)</p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Удаление аккаунта «как на GitHub»: полное описание последствий, 8-значный код подтверждения, 30 дней на восстановление через поддержку.</li>
             <li>Экран блокировки входа с отсчётом до удаления, кнопкой формы обратной связи и адресом поддержки.</li>
@@ -435,35 +642,47 @@
             <li><span class="tag server">сервер</span> Планировщик очистки: каскадное удаление записей БД и файлов по истечении grace period.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">4 ноября 2026</p>
-          <p class="title">Кэш внешних хранилищ <span class="tag admin">админ</span> <span class="tag server">сервер</span></p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">4 ноября 2026</p>
+            <p class="title">Кэш внешних хранилищ <span class="tag admin">админ</span> <span class="tag server">сервер</span></p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Кнопка «Сжать» (сброс кэша внешних хранилищ) в админке.</li>
             <li>OOM-защита синхронизации облака; периодическое применение per-user бюджетов кэша.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">3 ноября 2026</p>
-          <p class="title">Аудит безопасности (миграция 0030) <span class="tag server">сервер</span></p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">3 ноября 2026</p>
+            <p class="title">Аудит безопасности (миграция 0030) <span class="tag server">сервер</span></p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>requireSystemAdmin для управления пользователями и настройками; экранирование CBZ и email-шаблонов; лимиты обложек.</li>
             <li>sha256-хэширование auth-токенов; инвалидация сессий при сбросе пароля.</li>
             <li>Обновление зависимостей: express 5.3, multer 2.5, adm-zip 0.6.1, sharp 0.35.5, nodemailer 10.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry milestone">
-        <div class="card">
-          <p class="date">1–3 ноября 2026</p>
-          <p class="title">Чтение из облака</p>
+      <details class="entry entry-group milestone">
+        <summary>
+          <div>
+            <p class="date">1–3 ноября 2026</p>
+            <p class="title">Чтение из облака</p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Внешние хранилища: библиотека читается напрямую из Яндекс.Диска и Облака Mail.ru — файлы остаются в облаке и не занимают место на сервере.</li>
             <li>Синхронизация с прогрессом, паузой и детализацией ошибок по каждому файлу.</li>
@@ -472,12 +691,16 @@
             <li><span class="tag admin">админ</span> Метрики и управление синхронизацией внешних хранилищ в админке.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">31 октября 2026</p>
-          <p class="title">Заметки 2.0</p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">31 октября 2026</p>
+            <p class="title">Заметки 2.0</p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Единый редактор заметок: форматирование, эмодзи, пять цветов.</li>
             <li>Сквозные заметки и закладки по всему циклу книг — с переходом в нужную книгу на нужное место.</li>
@@ -485,12 +708,16 @@
             <li>Переход по заметке/закладке не перезаписывает позицию чтения; подсветка и гарантия видимости текста при переходе.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry milestone">
-        <div class="card">
-          <p class="date">29 октября 2026</p>
-          <p class="title">Шесть новых форматов</p>
+      <details class="entry entry-group milestone">
+        <summary>
+          <div>
+            <p class="date">29 октября 2026</p>
+            <p class="title">Шесть новых форматов</p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Добавлены MOBI (и AZW3), CBZ, TXT, Markdown и HTML — вдобавок к FB2 и EPUB.</li>
             <li>Понятная сводка ошибок при пакетной загрузке: «добавлено X из Y» с причиной по каждой книге; лимит глав 3000.</li>
@@ -499,12 +726,16 @@
             <li><span class="tag admin">админ</span> Пагинация списков в админке и перенос длинных названий в форме загрузки.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">20–28 октября 2026</p>
-          <p class="title">Мобильный опыт и мелочи</p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">20–28 октября 2026</p>
+            <p class="title">Мобильный опыт и мелочи</p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Улучшенный мобильный интерфейс читателя и библиотеки; плавающая кнопка «Оцените Readora».</li>
             <li>Письмо-напоминание, если email так и не подтверждён; автоочистка неактивированных аккаунтов.</li>
@@ -512,46 +743,62 @@
             <li><span class="tag server">сервер</span> Автоматизация обслуживания Docker для production-хоста; корректный учёт длительности сессий чтения в аналитике.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">12 октября 2026</p>
-          <p class="title">Голос читателя</p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">12 октября 2026</p>
+            <p class="title">Голос читателя</p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Оценка сервиса по звёздам с выбором причин и пожеланиями прямо в интерфейсе.</li>
             <li><span class="tag admin">админ</span> Статистика отзывов в админке: распределение оценок, частые причины, доля запросивших связь.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry milestone">
-        <div class="card">
-          <p class="date">1–3 октября 2026</p>
-          <p class="title">Подарочные издания</p>
+      <details class="entry entry-group milestone">
+        <summary>
+          <div>
+            <p class="date">1–3 октября 2026</p>
+            <p class="title">Подарочные издания</p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Классика из общественного достояния — в подарок каждому новому читателю при регистрации.</li>
             <li>Подарки не занимают место в квоте; баннер с авто-скрытием.</li>
             <li><span class="tag admin">админ</span> Раздел «Подарочные издания» в админке: публикация, порядок, снятие с публикации; редактирование на месте и боковая навигация.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">21–22 сентября 2026</p>
-          <p class="title">Заметки и закладки</p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">21–22 сентября 2026</p>
+            <p class="title">Заметки и закладки</p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Выделение текста в книге → заметка или закладка.</li>
             <li>Заметки с цветами подсветки, закладки с сохранением фрагмента; цвета скроллбара под тему.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry milestone">
-        <div class="card">
-          <p class="date">16–19 сентября 2026</p>
-          <p class="title">Доверие, открытость и вход через соцсети</p>
+      <details class="entry entry-group milestone">
+        <summary>
+          <div>
+            <p class="date">16–19 сентября 2026</p>
+            <p class="title">Доверие, открытость и вход через соцсети</p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Вход через Яндекс ID и VK ID (кнопки VK, Одноклассники и Почта); обязательное согласие перед регистрацией через Яндекс.</li>
             <li>Переписанная политика конфиденциальности и обязательное согласие при регистрации; реквизиты оператора, ограничение ответственности и honest-уведомление об отключённой регистрации.</li>
@@ -561,93 +808,125 @@
             <li><span class="tag server">сервер</span> Принудительное соблюдение режимов обслуживания и регистрации на сервере.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">10 сентября 2026</p>
-          <p class="title">Лендинг и FB2</p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">10 сентября 2026</p>
+            <p class="title">Лендинг и FB2</p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Кураторская подборка книг на главной странице.</li>
             <li>Корректное разбиение FB2-книг со «смешанным» оглавлением.</li>
             <li><span class="tag server">сервер</span> Автоматизированные миграции БД; file-транспорт для email в dev с сохранением ошибок SMTP.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">4–9 августа 2026</p>
-          <p class="title">Публичный сайт и удобство</p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">4–9 августа 2026</p>
+            <p class="title">Публичный сайт и удобство</p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>«Запомнить меня» — автоматический вход при возвращении; массовое удаление книг; ускорение загрузки библиотеки.</li>
             <li>Публичный лендинг с подборкой популярных книг; страница «О проекте» и SEO-разметка; первый самостоятельный сценарий удаления аккаунта.</li>
             <li><span class="tag server">сервер</span> Единое состояние сессии на SSR-страницах; сессии больше не зависят от автосоздания таблицы connect-pg-simple; smoke-тесты и обновление уязвимых зависимостей; стабилизация production-бандла pnpm.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">12 июля 2026</p>
-          <p class="title">Книжная полка</p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">12 июля 2026</p>
+            <p class="title">Книжная полка</p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Отдельная полка прочитанных книг.</li>
             <li>Циклы на полке показываются «стопками» обложек; выравнивание карточек книг.</li>
             <li>Аккуратная страница «не найдено» (404).</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">22 июня 2026</p>
-          <p class="title">Правовая база и связь</p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">22 июня 2026</p>
+            <p class="title">Правовая база и связь</p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Правовые документы в футере: правила пользования, политика конфиденциальности, информация для правообладателей.</li>
             <li>Форма обратной связи — писать в поддержку можно прямо с сайта.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">7 июня 2026</p>
-          <p class="title">Настройки чтения</p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">7 июня 2026</p>
+            <p class="title">Настройки чтения</p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Настройки ридера сохраняются на устройстве и синхронизируются с сервером.</li>
             <li>«Семантическая» позиция чтения — точное сравнение прогресса между устройствами.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">4 июня 2026</p>
-          <p class="title">Стабильность</p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">4 июня 2026</p>
+            <p class="title">Стабильность</p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Корректное отображение старых FB2-книг в кодировке Windows-1251.</li>
             <li>Понятный экран технических работ; массовый выход всех сессий при включении обслуживания.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry">
-        <div class="card">
-          <p class="date">3 июня 2026</p>
-          <p class="title">Навигация и установка</p>
+      <details class="entry entry-group">
+        <summary>
+          <div>
+            <p class="date">3 июня 2026</p>
+            <p class="title">Навигация и установка</p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Умная навигация по главам: запоминание позиции прокрутки, листание стрелками, кнопки «предыдущая/следующая».</li>
             <li>Улучшение установки приложения и превью-ссылки для соцсетей (Open Graph).</li>
             <li><span class="tag admin">админ</span> Статистика принятых установок PWA в админке.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
-      <div class="entry milestone">
-        <div class="card">
-          <p class="date">2 июня 2026</p>
-          <p class="title">Запуск платформы</p>
+      <details class="entry entry-group milestone">
+        <summary>
+          <div>
+            <p class="date">2 июня 2026</p>
+            <p class="title">Запуск платформы</p>
+          </div>
+        </summary>
+        <div class="group-body">
           <ul class="feat">
             <li>Личная библиотека с загрузкой книг FB2 и EPUB (до 50 МБ) — метаданные, обложка и оглавление извлекаются автоматически.</li>
             <li>Ридер в браузере: шрифт, размер, темы, ширина колонки, автосохранение прогресса чтения; точная синхронизация позиции между устройствами.</li>
@@ -658,7 +937,7 @@
             <li><span class="tag server">сервер</span> Монорепозиторий pnpm + TypeScript, Express API, PostgreSQL, Drizzle ORM; деплой Docker/CapRover с health-check после выката; единый идемпотентный flow миграций БД.</li>
           </ul>
         </div>
-      </div>
+      </details>
 
     </div>
 

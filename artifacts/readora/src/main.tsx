@@ -7,7 +7,10 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { FeedbackPrompt } from "@/components/FeedbackPrompt";
 import { YandexMetrikaTracker } from "@/components/YandexMetrikaTracker";
 import { LandingPage } from "@/components/LandingPage";
+import { CatalogPage } from "@/components/CatalogPage";
+import { CatalogBookPage } from "@/components/CatalogBookPage";
 import type { LandingData } from "@/landing-data";
+import type { CatalogBookData, CatalogListData } from "@/catalog-data";
 import { initErrorMonitoring } from "@/lib/error-monitoring";
 import "./index.css";
 
@@ -15,6 +18,7 @@ void initErrorMonitoring();
 
 const root = document.getElementById("root")!;
 const landingDataElement = document.getElementById("landing-data");
+const catalogDataElement = document.getElementById("catalog-data");
 
 function readLandingData(): LandingData | null {
   if (!landingDataElement?.textContent) return null;
@@ -43,7 +47,32 @@ function isRegistrationStatus(value: unknown): value is LandingData["registratio
   return !!value && typeof value === "object" && typeof (value as Record<string, unknown>).enabled === "boolean";
 }
 
+function isCatalogData(value: unknown): value is CatalogListData | CatalogBookData {
+  if (!value || typeof value !== "object") return false;
+  const data = value as Record<string, unknown>;
+  if (data.kind === "list") {
+    return Array.isArray(data.items) && typeof data.total === "number" && Array.isArray(data.genres);
+  }
+  if (data.kind === "book") {
+    return !!data.edition && typeof data.edition === "object" && Array.isArray(data.chapters);
+  }
+  return false;
+}
+
+function readCatalogData(): CatalogListData | CatalogBookData | null {
+  if (!catalogDataElement?.textContent) return null;
+  try {
+    const data = JSON.parse(catalogDataElement.textContent) as CatalogListData | CatalogBookData;
+    return isCatalogData(data) ? data : null;
+  } catch {
+    return null;
+  }
+}
+
 const landingData = location.pathname === "/" ? readLandingData() : null;
+const catalogData = location.pathname === "/catalog" || location.pathname.startsWith("/catalog/")
+  ? readCatalogData()
+  : null;
 if (landingData) {
   hydrateRoot(
     root,
@@ -70,6 +99,19 @@ if (landingData) {
           <YandexMetrikaTracker />
           <FeedbackPrompt />
           <AboutPage />
+        </WouterRouter>
+      </AppProviders>
+    </ErrorBoundary>,
+  );
+} else if (catalogData) {
+  hydrateRoot(
+    root,
+    <ErrorBoundary>
+      <AppProviders>
+        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")} ssrPath={location.pathname}>
+          <YandexMetrikaTracker />
+          <FeedbackPrompt />
+          {catalogData.kind === "list" ? <CatalogPage data={catalogData} /> : <CatalogBookPage data={catalogData} />}
         </WouterRouter>
       </AppProviders>
     </ErrorBoundary>,

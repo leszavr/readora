@@ -16,6 +16,8 @@ import { getMaintenanceStatus } from "./lib/maintenance-status";
 import { getPopularBooks } from "./lib/popular-books-service";
 import { getPublicBaseUrl } from "./lib/public-url";
 import { isRegistrationEnabled } from "./lib/registration-status";
+import { getPublicGiftEdition, getPublicGiftEditionChapterByIndex, listPublicGiftEditions, listPublicGiftGenres, type PublicGiftSortBy } from "./lib/gift-editions-service";
+import { catalogBookPath, parseCatalogBookIdParam } from "./lib/slug";
 import seoRouter from "./routes/seo";
 import { getChangelogEntries } from "./lib/changelog-service";
 import { applySentryMetaTags, captureServerError, initSentry, publicBrowserDsn } from "./lib/sentry";
@@ -77,6 +79,54 @@ type HomeRenderer = {
       body: string;
       publishedAt: string;
     }[];
+  }): string;
+  renderCatalogDocument(input: {
+    template: string;
+    publicBaseUrl: string;
+    data: {
+      kind: "list";
+      items: Array<{ bookId: number; title: string; author: string | null; description: string | null; coverUrl: string; catalogUrl: string; addedAt: string; genres: Array<{ id: number; name: string }> }>;
+      total: number;
+      page: number;
+      pageSize: number;
+      q: string;
+      genreId: number | null;
+      sortBy: string;
+      sortDir: string;
+      genres: Array<{ id: number; name: string }>;
+    };
+  }): string;
+  renderCatalogBookDocument(input: {
+    template: string;
+    publicBaseUrl: string;
+    data: {
+      kind: "book";
+      edition: {
+        bookId: number;
+        title: string;
+        author: string | null;
+        description: string | null;
+        coverUrl: string;
+        catalogUrl: string;
+        format: string;
+        language: string | null;
+        publicationYear: number | null;
+        chapterCount: number;
+        wordCount: number;
+        addedAt: string;
+        genres: Array<{ id: number; name: string }>;
+      };
+    };
+  }): string;
+  renderCatalogChapterDocument(input: {
+    template: string;
+    publicBaseUrl: string;
+    data: {
+      kind: "chapter";
+      edition: { bookId: number; title: string; author: string | null; coverUrl: string; catalogUrl: string };
+      chapter: { index: number; title: string; htmlContent: string };
+      chaptersCount: number;
+    };
   }): string;
   renderPrivateSpaDocument(input: {
     template: string;
@@ -245,6 +295,129 @@ if (hasClientDist && homeRenderer) {
         template: indexHtml,
         publicBaseUrl: getPublicBaseUrl(),
         items: rows.map((row) => ({ ...row, publishedAt: row.publishedAt.toISOString() })),
+      }));
+    } catch (error) {
+      next(error);
+    }
+  });
+  const CATALOG_PAGE_SIZE = 24;
+  app.get("/catalog", async (req, res, next) => {
+    try {
+      const page = Math.max(1, Number.parseInt(String(req.query.page ?? "1"), 10) || 1);
+      const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 100) : "";
+      const genreParam = Number.parseInt(String(req.query.genre ?? ""), 10);
+      const genreId = Number.isSafeInteger(genreParam) && genreParam > 0 ? genreParam : null;
+      const sortBy: PublicGiftSortBy = req.query.sortBy === "title" || req.query.sortBy === "author" ? req.query.sortBy : "createdAt";
+      const sortDir: "asc" | "desc" = req.query.sortDir === "asc" ? "asc" : "desc";
+      const [result, genres] = await Promise.all([
+        listPublicGiftEditions({
+          limit: CATALOG_PAGE_SIZE,
+          offset: (page - 1) * CATALOG_PAGE_SIZE,
+          search: q || null,
+          genreId,
+          sortBy,
+          sortDir,
+        }),
+        listPublicGiftGenres(),
+      ]);
+      res.setHeader("Cache-Control", "public, max-age=300");
+      res.type("html").send(homeRenderer.renderCatalogDocument({
+        template: indexHtml,
+        publicBaseUrl: getPublicBaseUrl(),
+        data: {
+          kind: "list",
+          items: result.items,
+          total: result.total,
+          page,
+          pageSize: CATALOG_PAGE_SIZE,
+          q,
+          genreId,
+          sortBy,
+          sortDir,
+          genres,
+        },
+      }));
+    } catch (error) {
+      next(error);
+    }
+  });
+  // Страница книги: /catalog/:bookId-:slug. Несовпадающий/отсутствующий слаг —
+  // 301 на канонический URL, поэтому старые ссылки и переименования не ломаются.
+  app.get("/catalog/:idSlug", async (req, res, next) => {
+    try {
+      const bookId = parseCatalogBookIdParam(req.params.idSlug);
+      const edition = bookId !== null ? await getPublicGiftEdition(bookId) : null;
+      if (!edition) {
+        // Неизвестный id — отдаём 404 через SPA-fallback (noindex).
+        next();
+        return;
+      }
+      const canonical = catalogBookPath(edition.bookId, edition.title);
+      if (decodeURIComponent(req.path) !== canonical) {
+        res.redirect(301, encodeURI(canonical));
+        return;
+      }
+      res.setHeader("Cache-Control", "public, max-age=600");
+      res.type("html").send(homeRenderer.renderCatalogBookDocument({
+        template: indexHtml,
+        publicBaseUrl: getPublicBaseUrl(),
+        data: {
+          kind: "book",
+          edition: {
+            bookId: edition.bookId,
+            title: edition.title,
+            author: edition.author,
+            description: edition.description,
+            coverUrl: edition.coverUrl,
+            catalogUrl: edition.catalogUrl,
+            format: edition.format,
+            language: edition.language,
+            publicationYear: edition.publicationYear,
+            chapterCount: edition.chapterCount,
+            wordCount: edition.wordCount,
+            addedAt: edition.addedAt,
+            genres: edition.genres,
+          },
+        },
+      }));
+    } catch (error) {
+      next(error);
+    }
+  });
+  // SSR-страница главы с полным текстом (SEO-поверхность для редких книг).
+  app.get("/catalog/:idSlug/chapter/:index", async (req, res, next) => {
+    try {
+      const bookId = parseCatalogBookIdParam(req.params.idSlug);
+      const chapterIndex = Number.parseInt(String(req.params.index), 10);
+      const edition = bookId !== null ? await getPublicGiftEdition(bookId) : null;
+      const chapter = bookId !== null && edition && Number.isSafeInteger(chapterIndex) && chapterIndex >= 0
+        ? await getPublicGiftEditionChapterByIndex(bookId, chapterIndex)
+        : null;
+      if (!edition || !chapter) {
+        next();
+        return;
+      }
+      const canonical = `${catalogBookPath(edition.bookId, edition.title)}/chapter/${chapter.index}`;
+      if (decodeURIComponent(req.path) !== canonical) {
+        res.redirect(301, encodeURI(canonical));
+        return;
+      }
+      res.setHeader("Cache-Control", "public, max-age=3600");
+      res.type("html").send(homeRenderer.renderCatalogChapterDocument({
+        template: indexHtml,
+        publicBaseUrl: getPublicBaseUrl(),
+        data: {
+          kind: "chapter",
+          edition: {
+            bookId: edition.bookId,
+            title: edition.title,
+            author: edition.author,
+            coverUrl: edition.coverUrl,
+            catalogUrl: edition.catalogUrl,
+          },
+          chapter: { index: chapter.index, title: chapter.title, htmlContent: chapter.htmlContent },
+          chaptersCount: chapter.chaptersCount,
+        },
       }));
     } catch (error) {
       next(error);

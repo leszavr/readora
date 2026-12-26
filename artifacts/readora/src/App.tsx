@@ -26,6 +26,9 @@ const ConfirmPasswordChangePage = lazy(() => import("@/pages/ConfirmPasswordChan
 const TermsPage = lazy(() => import("@/pages/TermsPage"));
 const PrivacyPage = lazy(() => import("@/pages/PrivacyPage"));
 const HelpExternalStoragePage = lazy(() => import("@/pages/HelpExternalStoragePage"));
+const CatalogListPage = lazy(() => import("@/pages/CatalogListPage"));
+const CatalogBookViewPage = lazy(() => import("@/pages/CatalogBookViewPage"));
+const CatalogChapterViewPage = lazy(() => import("@/pages/CatalogChapterViewPage"));
 
 function Router() {
   return (
@@ -34,6 +37,9 @@ function Router() {
         <Route path="/" component={HomePage} />
         <Route path="/about" component={AboutPage} />
         <Route path="/help/external-storage" component={HelpExternalStoragePage} />
+        <Route path="/catalog" component={CatalogListPage} />
+        <Route path="/catalog/:id" component={CatalogBookViewPage} />
+        <Route path="/catalog/:id/chapter/:index" component={CatalogChapterViewPage} />
         <Route path="/terms" component={TermsPage} />
         <Route path="/privacy" component={PrivacyPage} />
         <Route path="/login" component={LoginPage} />

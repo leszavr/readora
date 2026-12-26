@@ -93,10 +93,10 @@ import type {
   GetExternalStorageFeatureStatus200,
   GetPopularBooksParams,
   GiftEdition,
+  GiftEditionClaimResult,
   GiftEditionCreate,
   GiftEditionUpdate,
   GiftEditionsAvailability,
-  GiftEditionsClaimResult,
   HealthStatus,
   LandingBook,
   LandingBookCoverUploadInput,
@@ -107,6 +107,7 @@ import type {
   ListAdminUsersParams,
   ListBooksParams,
   ListExternalStorageFoldersParams,
+  ListPublicGiftEditionsParams,
   ListReadingHistoryParams,
   Login403,
   LoginInput,
@@ -116,6 +117,9 @@ import type {
   ProfileUpdate,
   ProgressInput,
   PublicBook,
+  PublicGiftEdition,
+  PublicGiftEditionPage,
+  PublicGiftGenre,
   ReaderSettings,
   ReaderSettingsInput,
   ReadingHistoryCommentInput,
@@ -2956,6 +2960,403 @@ export function useGetPopularBooks<TData = Awaited<ReturnType<typeof getPopularB
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetPopularBooksQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListPublicGiftEditionsUrl = (params?: ListPublicGiftEditionsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/public/gift-editions?${stringifiedParams}` : `/api/public/gift-editions`
+}
+
+/**
+ * @summary List published gift editions (public catalog with pagination, search, genre filter and sorting)
+ */
+export const listPublicGiftEditions = async (params?: ListPublicGiftEditionsParams, options?: RequestInit): Promise<PublicGiftEditionPage> => {
+
+  return customFetch<PublicGiftEditionPage>(getListPublicGiftEditionsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPublicGiftEditionsQueryKey = (params?: ListPublicGiftEditionsParams,) => {
+    return [
+    `/api/public/gift-editions`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListPublicGiftEditionsQueryOptions = <TData = Awaited<ReturnType<typeof listPublicGiftEditions>>, TError = ErrorType<unknown>>(params?: ListPublicGiftEditionsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPublicGiftEditions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPublicGiftEditionsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPublicGiftEditions>>> = ({ signal }) => listPublicGiftEditions(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPublicGiftEditions>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPublicGiftEditionsQueryResult = NonNullable<Awaited<ReturnType<typeof listPublicGiftEditions>>>
+export type ListPublicGiftEditionsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List published gift editions (public catalog with pagination, search, genre filter and sorting)
+ */
+
+export function useListPublicGiftEditions<TData = Awaited<ReturnType<typeof listPublicGiftEditions>>, TError = ErrorType<unknown>>(
+ params?: ListPublicGiftEditionsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPublicGiftEditions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPublicGiftEditionsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListPublicGiftGenresUrl = () => {
+
+
+
+
+  return `/api/public/gift-editions/genres`
+}
+
+/**
+ * @summary List genres used by published gift editions (public catalog filter options)
+ */
+export const listPublicGiftGenres = async ( options?: RequestInit): Promise<PublicGiftGenre[]> => {
+
+  return customFetch<PublicGiftGenre[]>(getListPublicGiftGenresUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPublicGiftGenresQueryKey = () => {
+    return [
+    `/api/public/gift-editions/genres`
+    ] as const;
+    }
+
+
+export const getListPublicGiftGenresQueryOptions = <TData = Awaited<ReturnType<typeof listPublicGiftGenres>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPublicGiftGenres>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPublicGiftGenresQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPublicGiftGenres>>> = ({ signal }) => listPublicGiftGenres({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPublicGiftGenres>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPublicGiftGenresQueryResult = NonNullable<Awaited<ReturnType<typeof listPublicGiftGenres>>>
+export type ListPublicGiftGenresQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List genres used by published gift editions (public catalog filter options)
+ */
+
+export function useListPublicGiftGenres<TData = Awaited<ReturnType<typeof listPublicGiftGenres>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPublicGiftGenres>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPublicGiftGenresQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetPublicGiftEditionUrl = (bookId: number,) => {
+
+
+
+
+  return `/api/public/gift-editions/${bookId}`
+}
+
+/**
+ * @summary Get a published gift edition metadata (guest reader)
+ */
+export const getPublicGiftEdition = async (bookId: number, options?: RequestInit): Promise<PublicGiftEdition> => {
+
+  return customFetch<PublicGiftEdition>(getGetPublicGiftEditionUrl(bookId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicGiftEditionQueryKey = (bookId: number,) => {
+    return [
+    `/api/public/gift-editions/${bookId}`
+    ] as const;
+    }
+
+
+export const getGetPublicGiftEditionQueryOptions = <TData = Awaited<ReturnType<typeof getPublicGiftEdition>>, TError = ErrorType<void>>(bookId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPublicGiftEdition>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicGiftEditionQueryKey(bookId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicGiftEdition>>> = ({ signal }) => getPublicGiftEdition(bookId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(bookId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicGiftEdition>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPublicGiftEditionQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicGiftEdition>>>
+export type GetPublicGiftEditionQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get a published gift edition metadata (guest reader)
+ */
+
+export function useGetPublicGiftEdition<TData = Awaited<ReturnType<typeof getPublicGiftEdition>>, TError = ErrorType<void>>(
+ bookId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPublicGiftEdition>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPublicGiftEditionQueryOptions(bookId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListPublicGiftEditionChaptersUrl = (bookId: number,) => {
+
+
+
+
+  return `/api/public/gift-editions/${bookId}/chapters`
+}
+
+/**
+ * @summary List chapters of a published gift edition (guest reader)
+ */
+export const listPublicGiftEditionChapters = async (bookId: number, options?: RequestInit): Promise<Chapter[]> => {
+
+  return customFetch<Chapter[]>(getListPublicGiftEditionChaptersUrl(bookId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPublicGiftEditionChaptersQueryKey = (bookId: number,) => {
+    return [
+    `/api/public/gift-editions/${bookId}/chapters`
+    ] as const;
+    }
+
+
+export const getListPublicGiftEditionChaptersQueryOptions = <TData = Awaited<ReturnType<typeof listPublicGiftEditionChapters>>, TError = ErrorType<void>>(bookId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPublicGiftEditionChapters>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPublicGiftEditionChaptersQueryKey(bookId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPublicGiftEditionChapters>>> = ({ signal }) => listPublicGiftEditionChapters(bookId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(bookId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPublicGiftEditionChapters>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPublicGiftEditionChaptersQueryResult = NonNullable<Awaited<ReturnType<typeof listPublicGiftEditionChapters>>>
+export type ListPublicGiftEditionChaptersQueryError = ErrorType<void>
+
+
+/**
+ * @summary List chapters of a published gift edition (guest reader)
+ */
+
+export function useListPublicGiftEditionChapters<TData = Awaited<ReturnType<typeof listPublicGiftEditionChapters>>, TError = ErrorType<void>>(
+ bookId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPublicGiftEditionChapters>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPublicGiftEditionChaptersQueryOptions(bookId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetPublicGiftEditionChapterUrl = (bookId: number,
+    chapterId: number,) => {
+
+
+
+
+  return `/api/public/gift-editions/${bookId}/chapters/${chapterId}`
+}
+
+/**
+ * @summary Get chapter content of a published gift edition (guest reader)
+ */
+export const getPublicGiftEditionChapter = async (bookId: number,
+    chapterId: number, options?: RequestInit): Promise<ChapterContent> => {
+
+  return customFetch<ChapterContent>(getGetPublicGiftEditionChapterUrl(bookId,chapterId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicGiftEditionChapterQueryKey = (bookId: number,
+    chapterId: number,) => {
+    return [
+    `/api/public/gift-editions/${bookId}/chapters/${chapterId}`
+    ] as const;
+    }
+
+
+export const getGetPublicGiftEditionChapterQueryOptions = <TData = Awaited<ReturnType<typeof getPublicGiftEditionChapter>>, TError = ErrorType<void>>(bookId: number,
+    chapterId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPublicGiftEditionChapter>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicGiftEditionChapterQueryKey(bookId,chapterId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicGiftEditionChapter>>> = ({ signal }) => getPublicGiftEditionChapter(bookId,chapterId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(bookId && chapterId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicGiftEditionChapter>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPublicGiftEditionChapterQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicGiftEditionChapter>>>
+export type GetPublicGiftEditionChapterQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get chapter content of a published gift edition (guest reader)
+ */
+
+export function useGetPublicGiftEditionChapter<TData = Awaited<ReturnType<typeof getPublicGiftEditionChapter>>, TError = ErrorType<void>>(
+ bookId: number,
+    chapterId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPublicGiftEditionChapter>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPublicGiftEditionChapterQueryOptions(bookId,chapterId,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
@@ -6721,20 +7122,20 @@ export function useGetAvailableGiftEditions<TData = Awaited<ReturnType<typeof ge
 
 
 
-export const getClaimGiftEditionsUrl = () => {
+export const getClaimGiftEditionUrl = (bookId: number,) => {
 
 
 
 
-  return `/api/gift-editions/claim`
+  return `/api/gift-editions/claim/${bookId}`
 }
 
 /**
- * @summary Add missing published gift editions to the current user's library
+ * @summary Add a single published gift edition to the current user's library (or return the existing copy)
  */
-export const claimGiftEditions = async ( options?: RequestInit): Promise<GiftEditionsClaimResult> => {
+export const claimGiftEdition = async (bookId: number, options?: RequestInit): Promise<GiftEditionClaimResult> => {
 
-  return customFetch<GiftEditionsClaimResult>(getClaimGiftEditionsUrl(),
+  return customFetch<GiftEditionClaimResult>(getClaimGiftEditionUrl(bookId),
   {
     ...options,
     method: 'POST'
@@ -6746,11 +7147,11 @@ export const claimGiftEditions = async ( options?: RequestInit): Promise<GiftEdi
 
 
 
-export const getClaimGiftEditionsMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof claimGiftEditions>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof claimGiftEditions>>, TError,void, TContext> => {
+export const getClaimGiftEditionMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof claimGiftEdition>>, TError,{bookId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof claimGiftEdition>>, TError,{bookId: number}, TContext> => {
 
-const mutationKey = ['claimGiftEditions'];
+const mutationKey = ['claimGiftEdition'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -6760,10 +7161,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof claimGiftEditions>>, void> = () => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof claimGiftEdition>>, {bookId: number}> = (props) => {
+          const {bookId} = props ?? {};
 
-
-          return  claimGiftEditions(requestOptions)
+          return  claimGiftEdition(bookId,requestOptions)
         }
 
 
@@ -6773,22 +7174,22 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type ClaimGiftEditionsMutationResult = NonNullable<Awaited<ReturnType<typeof claimGiftEditions>>>
+    export type ClaimGiftEditionMutationResult = NonNullable<Awaited<ReturnType<typeof claimGiftEdition>>>
 
-    export type ClaimGiftEditionsMutationError = ErrorType<unknown>
+    export type ClaimGiftEditionMutationError = ErrorType<ErrorResponse>
 
     /**
- * @summary Add missing published gift editions to the current user's library
+ * @summary Add a single published gift edition to the current user's library (or return the existing copy)
  */
-export const useClaimGiftEditions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof claimGiftEditions>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+export const useClaimGiftEdition = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof claimGiftEdition>>, TError,{bookId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
-        Awaited<ReturnType<typeof claimGiftEditions>>,
+        Awaited<ReturnType<typeof claimGiftEdition>>,
         TError,
-        void,
+        {bookId: number},
         TContext
       > => {
-      return useMutation(getClaimGiftEditionsMutationOptions(options));
+      return useMutation(getClaimGiftEditionMutationOptions(options));
     }
 
 export const getListGiftEditionsUrl = () => {

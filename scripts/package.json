@@ -7,6 +7,9 @@
     "hello": "tsx ./src/hello.ts",
     "superadmin": "tsx ./src/create-superadmin.ts",
     "analytics:rollup": "tsx ./src/rollup-analytics.ts",
+    "e2e:catalog:seed": "tsx ./src/e2e-catalog-seed.ts",
+    "e2e:catalog:http": "tsx ./src/e2e-catalog-http.ts",
+    "e2e:catalog:ui": "tsx ./src/e2e-catalog-ui.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

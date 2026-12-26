@@ -3,6 +3,11 @@ const TRACKER_URL = "https://mc.yandex.ru/metrika/tag.js";
 const PAGE_TITLE = "Readora";
 const PUBLIC_PAGES = new Set(["/", "/about", "/help/external-storage", "/terms", "/privacy", "/changelog"]);
 
+// Публичный каталог и его SSR-страницы (книга /catalog/:id-:slug, глава
+// /catalog/:id-:slug/chapter/:n): считаем отдельными публичными страницами
+// с webvisor — контент публичный, приватных данных на них нет.
+const PUBLIC_CATALOG_PAGE = /^\/catalog(?:\/\d+(?:-[^/]*)?(?:\/chapter\/\d+)?)?\/?$/;
+
 type MetrikaCommand = (counterId: number, method: string, ...args: unknown[]) => void;
 type QueuedMetrikaCommand = MetrikaCommand & { a?: unknown[][]; l?: number };
 type CurrentPage = { pathname: string; search: string; hash: string };
@@ -19,8 +24,16 @@ let currentPage: CurrentPage | null = null;
 let webvisorPaused = false;
 
 export function getMetrikaPage(pathname: string): { path: string; webvisor: boolean } {
-  const path = (pathname.split(/[?#]/, 1)[0] || "/").replace(/\/+$/, "") || "/";
-  if (PUBLIC_PAGES.has(path)) return { path, webvisor: true };
+  // Кириллические слаги каталога приходят percent-encoded — декодируем,
+  // чтобы в отчётах Метрики пути были читаемыми.
+  let decoded = pathname;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    // Оставляем как есть при некорректном кодировании.
+  }
+  const path = (decoded.split(/[?#]/, 1)[0] || "/").replace(/\/+$/, "") || "/";
+  if (PUBLIC_PAGES.has(path) || PUBLIC_CATALOG_PAGE.test(path)) return { path, webvisor: true };
 
   if (
     path === "/login" ||

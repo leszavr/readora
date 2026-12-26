@@ -360,6 +360,7 @@ export const ListBooksResponseItem = zod.object({
   "lastReadAt": zod.coerce.date().nullish(),
   "hideFromPopular": zod.boolean().optional(),
   "isGiftEdition": zod.boolean().optional().describe('Book belongs to a gift edition («Мировое достояние»), including its source book'),
+  "contentBookId": zod.number().nullish().describe('Canonical gift edition book id this copy was cloned from (null for own books)'),
   "uploadedAt": zod.coerce.date()
 })
 export const ListBooksResponse = zod.array(ListBooksResponseItem)
@@ -427,6 +428,7 @@ export const GetBookResponse = zod.object({
   "lastReadAt": zod.coerce.date().nullish(),
   "hideFromPopular": zod.boolean().optional(),
   "isGiftEdition": zod.boolean().optional().describe('Book belongs to a gift edition («Мировое достояние»), including its source book'),
+  "contentBookId": zod.number().nullish().describe('Canonical gift edition book id this copy was cloned from (null for own books)'),
   "uploadedAt": zod.coerce.date()
 })
 
@@ -479,6 +481,7 @@ export const UpdateBookResponse = zod.object({
   "lastReadAt": zod.coerce.date().nullish(),
   "hideFromPopular": zod.boolean().optional(),
   "isGiftEdition": zod.boolean().optional().describe('Book belongs to a gift edition («Мировое достояние»), including its source book'),
+  "contentBookId": zod.number().nullish().describe('Canonical gift edition book id this copy was cloned from (null for own books)'),
   "uploadedAt": zod.coerce.date()
 })
 
@@ -676,12 +679,120 @@ export const GetPopularBooksQueryParams = zod.object({
 })
 
 export const GetPopularBooksResponseItem = zod.object({
+  "bookId": zod.number(),
   "title": zod.string(),
   "author": zod.string().nullish(),
   "description": zod.string().nullish(),
   "coverUrl": zod.string()
 })
 export const GetPopularBooksResponse = zod.array(GetPopularBooksResponseItem)
+
+
+/**
+ * @summary List published gift editions (public catalog with pagination, search, genre filter and sorting)
+ */
+export const ListPublicGiftEditionsQueryParams = zod.object({
+  "limit": zod.coerce.number().optional(),
+  "offset": zod.coerce.number().optional(),
+  "q": zod.coerce.string().optional().describe('Search pattern for title or author'),
+  "genreId": zod.coerce.number().optional(),
+  "sortBy": zod.enum(['createdAt', 'title', 'author']).optional(),
+  "sortDir": zod.enum(['asc', 'desc']).optional()
+})
+
+export const ListPublicGiftEditionsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "bookId": zod.number(),
+  "title": zod.string(),
+  "author": zod.string().nullish(),
+  "description": zod.string().nullish(),
+  "coverUrl": zod.string(),
+  "catalogUrl": zod.string().describe('Canonical public catalog path with slug (\/catalog\/{bookId}-{slug})'),
+  "addedAt": zod.coerce.date(),
+  "genres": zod.array(zod.object({
+  "id": zod.number(),
+  "name": zod.string()
+})),
+  "format": zod.enum(['fb2', 'epub', 'mobi', 'cbz', 'txt', 'md', 'html']).optional(),
+  "language": zod.string().nullish(),
+  "publicationYear": zod.number().nullish(),
+  "chapterCount": zod.number().optional(),
+  "wordCount": zod.number().optional()
+})),
+  "total": zod.number()
+})
+
+
+/**
+ * @summary List genres used by published gift editions (public catalog filter options)
+ */
+export const ListPublicGiftGenresResponseItem = zod.object({
+  "id": zod.number(),
+  "name": zod.string()
+})
+export const ListPublicGiftGenresResponse = zod.array(ListPublicGiftGenresResponseItem)
+
+
+/**
+ * @summary Get a published gift edition metadata (guest reader)
+ */
+export const GetPublicGiftEditionParams = zod.object({
+  "bookId": zod.coerce.number()
+})
+
+export const GetPublicGiftEditionResponse = zod.object({
+  "bookId": zod.number(),
+  "title": zod.string(),
+  "author": zod.string().nullish(),
+  "description": zod.string().nullish(),
+  "coverUrl": zod.string(),
+  "catalogUrl": zod.string().describe('Canonical public catalog path with slug (\/catalog\/{bookId}-{slug})'),
+  "addedAt": zod.coerce.date(),
+  "genres": zod.array(zod.object({
+  "id": zod.number(),
+  "name": zod.string()
+})),
+  "format": zod.enum(['fb2', 'epub', 'mobi', 'cbz', 'txt', 'md', 'html']).optional(),
+  "language": zod.string().nullish(),
+  "publicationYear": zod.number().nullish(),
+  "chapterCount": zod.number().optional(),
+  "wordCount": zod.number().optional()
+})
+
+
+/**
+ * @summary List chapters of a published gift edition (guest reader)
+ */
+export const ListPublicGiftEditionChaptersParams = zod.object({
+  "bookId": zod.coerce.number()
+})
+
+export const ListPublicGiftEditionChaptersResponseItem = zod.object({
+  "id": zod.number(),
+  "bookId": zod.number(),
+  "index": zod.number(),
+  "title": zod.string(),
+  "wordCount": zod.number().nullish()
+})
+export const ListPublicGiftEditionChaptersResponse = zod.array(ListPublicGiftEditionChaptersResponseItem)
+
+
+/**
+ * @summary Get chapter content of a published gift edition (guest reader)
+ */
+export const GetPublicGiftEditionChapterParams = zod.object({
+  "bookId": zod.coerce.number(),
+  "chapterId": zod.coerce.number()
+})
+
+export const GetPublicGiftEditionChapterResponse = zod.object({
+  "id": zod.number(),
+  "bookId": zod.number(),
+  "index": zod.number(),
+  "title": zod.string(),
+  "htmlContent": zod.string(),
+  "wordCount": zod.number().nullish()
+})
 
 
 /**
@@ -1782,10 +1893,15 @@ export const GetAvailableGiftEditionsResponse = zod.object({
 
 
 /**
- * @summary Add missing published gift editions to the current user's library
+ * @summary Add a single published gift edition to the current user's library (or return the existing copy)
  */
-export const ClaimGiftEditionsResponse = zod.object({
-  "added": zod.number()
+export const ClaimGiftEditionParams = zod.object({
+  "bookId": zod.coerce.number()
+})
+
+export const ClaimGiftEditionResponse = zod.object({
+  "bookId": zod.number().describe('Id of the user\'s library copy to open in the reader'),
+  "added": zod.boolean()
 })
 
 

@@ -24,6 +24,7 @@
     "db:migrate:adopt": "pnpm --filter @workspace/db run migrate:adopt",
     "db:migrate:status": "pnpm --filter @workspace/db run migrate:status",
     "check": "pnpm run typecheck",
+    "changelog:md": "node scripts/changelog-to-md.mjs",
     "build": "pnpm run typecheck && pnpm -r --if-present run build",
     "typecheck:libs": "tsc --build",
     "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck"

@@ -138,23 +138,30 @@ export function LandingPage({
             <div className="max-w-5xl mx-auto px-4">
               <div className="text-center mb-12">
                 <h2 className="text-2xl md:text-3xl font-bold mb-3">Классика в подарок</h2>
-                <p className="text-muted-foreground">Шедевры мировой литературы уже ждут в вашей библиотеке</p>
+                <p className="text-muted-foreground">Шедевры мировой литературы в общественном достоянии — читайте прямо сейчас, без регистрации</p>
               </div>
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
                 {popularBooks.map((book) => (
-                  <Card key={book.coverUrl} className="overflow-hidden hover:shadow-lg transition-shadow">
-                    <CardContent className="p-0">
-                      <div className="aspect-[3/4] bg-muted relative overflow-hidden">
-                        <img src={book.coverUrl} alt={`Сгенерированная обложка: ${book.title}`} className="h-full w-full object-cover" loading="lazy" decoding="async" />
-                      </div>
-                      <div className="p-4">
-                        <h3 className="font-semibold line-clamp-2 mb-1">{book.title}</h3>
-                        {book.author && <p className="text-sm text-muted-foreground mb-2">{book.author}</p>}
-                        {book.description && <p className="text-xs text-muted-foreground line-clamp-2">{book.description}</p>}
-                      </div>
-                    </CardContent>
-                  </Card>
+                  <a key={book.bookId} href={`/reader/${book.bookId}`} className="group block text-left">
+                    <Card className="h-full overflow-hidden hover:shadow-lg transition-shadow">
+                      <CardContent className="p-0 flex flex-col h-full">
+                        <div className="aspect-[3/4] bg-muted relative overflow-hidden">
+                          <img src={book.coverUrl} alt={`Обложка: ${book.title}`} className="h-full w-full object-cover transition-transform group-hover:scale-105" loading="lazy" decoding="async" />
+                        </div>
+                        <div className="p-4 flex-1">
+                          <h3 className="font-semibold line-clamp-2 mb-1">{book.title}</h3>
+                          {book.author && <p className="text-sm text-muted-foreground mb-2">{book.author}</p>}
+                          {book.description && <p className="text-xs text-muted-foreground line-clamp-2">{book.description}</p>}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </a>
                 ))}
+              </div>
+              <div className="mt-10 text-center">
+                <Button size="lg" variant="outline" className="gap-2" asChild>
+                  <a href="/catalog"><Library className="w-5 h-5" /> Весь каталог подарочных книг</a>
+                </Button>
               </div>
             </div>
           </section>

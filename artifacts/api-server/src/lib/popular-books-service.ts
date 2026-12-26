@@ -2,6 +2,7 @@ import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { db, booksTable, giftEditionsTable } from "@workspace/db";
 
 export type PopularBook = {
+  bookId: number;
   title: string;
   author: string | null;
   description: string | null;
@@ -37,6 +38,7 @@ async function loadPopularBooks(): Promise<PopularBook[]> {
     .limit(12);
 
   return rows.map((book) => ({
+    bookId: book.bookId,
     title: book.title,
     author: book.author,
     description: book.description,

@@ -103,6 +103,9 @@ async function buildAll() {
       "electron",
     ],
     sourcemap: "linked",
+    // Серверный бандл собирается с minify: ~6.6 МБ → ~3 МБ, sourcemap
+    // сохраняется для читаемых стектрейсов.
+    minify: true,
     plugins: [
       // pino relies on workers to handle logging, instead of externalizing it we use a plugin to handle it
       esbuildPluginPino({ transports: ["pino-pretty"] })

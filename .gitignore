@@ -70,3 +70,7 @@ attached_assets/
 .kilo/kilo.jsonc
 .kilo/kilo.json
 .kilo/agent-manager.json
+
+# Локальный layout прод-образа для SSR-проверок (Docker копирует сюда клиент)
+artifacts/api-server/client
+artifacts/api-server/client-server

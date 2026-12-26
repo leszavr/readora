@@ -17,8 +17,8 @@
  * Запуск: pnpm --filter @workspace/scripts exec tsx src/e2e-progress-hold.ts
  */
 import { chromium, type Page } from "playwright-core";
+import { findChromium } from "./e2e-chromium";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import path from "node:path";
 
 const BASE_URL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
@@ -41,10 +41,7 @@ function resolveBookId(): number {
 }
 const BOOK_ID = resolveBookId();
 
-const chromiumPath = path.join(
-  homedir(),
-  ".cache/ms-playwright/chromium-1243/chrome-linux64/chrome",
-);
+const chromiumPath = findChromium();
 
 interface BookmarkDto {
   id: string;

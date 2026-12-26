@@ -1,4 +1,5 @@
 export type PopularBook = {
+  bookId: number;
   title: string;
   author: string | null;
   description: string | null;

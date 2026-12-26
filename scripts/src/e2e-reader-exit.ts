@@ -16,8 +16,8 @@
  *   E2E_LONG_READ_MS (по умолчанию 60000) — длительность «чтения».
  */
 import { chromium } from "playwright-core";
+import { findChromium } from "./e2e-chromium";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import path from "node:path";
 
 const BASE_URL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
@@ -25,10 +25,7 @@ const TEST_EMAIL = "reader.e2e@test.local";
 const TEST_PASSWORD = "E2eReader#2026";
 const LONG_READ_MS = Number(process.env.E2E_LONG_READ_MS ?? 60_000);
 
-const chromiumPath = path.join(
-  homedir(),
-  ".cache/ms-playwright/chromium-1243/chrome-linux64/chrome",
-);
+const chromiumPath = findChromium();
 
 interface LogEntry {
   time: string;

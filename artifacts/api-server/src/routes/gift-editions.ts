@@ -1,9 +1,18 @@
 import { Router, type Request } from "express";
 import fs from "node:fs";
 import { and, desc, eq, sql } from "drizzle-orm";
-import { db, booksTable, giftEditionsTable, type usersTable } from "@workspace/db";
+import { db, booksTable, chaptersTable, giftEditionsTable, type usersTable } from "@workspace/db";
 import { requireAdmin, requireAuth, requireSystemAdmin } from "../middlewares/auth";
-import { countAvailableGiftEditions, grantGiftEditions, resolveGiftSourceBook } from "../lib/gift-editions-service";
+import {
+  claimGiftEdition,
+  countAvailableGiftEditions,
+  getPublicGiftEdition,
+  listPublicGiftEditions,
+  listPublicGiftGenres,
+  resolveGiftSourceBook,
+  type PublicGiftSortBy,
+} from "../lib/gift-editions-service";
+import { getCachedGiftChapter, setCachedGiftChapter } from "../lib/gift-chapter-cache";
 import { invalidatePopularBooksCache } from "../lib/popular-books-service";
 import { resolveUploadPath } from "../lib/storage";
 
@@ -54,14 +63,114 @@ router.get("/gift-editions/available", requireAuth, async (req, res): Promise<vo
   res.json({ availableCount: await countAvailableGiftEditions((req as AuthReq).user.id) });
 });
 
-router.post("/gift-editions/claim", requireAuth, async (req, res): Promise<void> => {
-  res.json({ added: await grantGiftEditions((req as AuthReq).user.id) });
+// Добавляет одно издание в библиотеку (или возвращает уже существующую копию).
+router.post("/gift-editions/claim/:bookId", requireAuth, async (req, res): Promise<void> => {
+  const bookId = parseId(req.params.bookId);
+  if (!bookId) { res.status(400).json({ error: "Некорректный идентификатор книги" }); return; }
+
+  const result = await claimGiftEdition((req as AuthReq).user.id, bookId);
+  if (!result) { res.status(404).json({ error: "Подарочное издание не найдено" }); return; }
+  res.json(result);
 });
 
 // --- Публичное ---
 
+// Каталог подарочных изданий: пагинация, поиск по названию/автору, фильтр по жанру,
+// сортировка (дата добавления/название/автор, по возрастанию/убыванию).
+router.get("/public/gift-editions", async (req, res): Promise<void> => {
+  const limit = Math.min(Math.max(Number.parseInt(String(req.query.limit ?? "24"), 10) || 24, 1), 500);
+  const offset = Math.max(Number.parseInt(String(req.query.offset ?? "0"), 10) || 0, 0);
+  const rawSearch = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 100) : "";
+  const genreId = parseId(req.query.genreId);
+  const sortBy: PublicGiftSortBy = req.query.sortBy === "title" || req.query.sortBy === "author" ? req.query.sortBy : "createdAt";
+  const sortDir: "asc" | "desc" = req.query.sortDir === "asc" ? "asc" : "desc";
+
+  res.setHeader("Cache-Control", "public, max-age=300");
+  res.json(await listPublicGiftEditions({
+    limit,
+    offset,
+    search: rawSearch || null,
+    genreId: genreId ?? null,
+    sortBy,
+    sortDir,
+  }));
+});
+
+// Жанры опубликованных изданий (для фильтра каталога).
+router.get("/public/gift-editions/genres", async (_req, res): Promise<void> => {
+  res.setHeader("Cache-Control", "public, max-age=600");
+  res.json(await listPublicGiftGenres());
+});
+
+// Метаданные издания для гостевого ридера.
+router.get("/public/gift-editions/:bookId", async (req, res): Promise<void> => {
+  const bookId = parseId(req.params.bookId);
+  if (!bookId) { res.sendStatus(404); return; }
+
+  const edition = await getPublicGiftEdition(bookId);
+  if (!edition) { res.sendStatus(404); return; }
+
+  res.setHeader("Cache-Control", "public, max-age=600");
+  res.json(edition);
+});
+
+// Оглавление издания (гостевой ридер).
+router.get("/public/gift-editions/:bookId/chapters", async (req, res): Promise<void> => {
+  const bookId = parseId(req.params.bookId);
+  if (!bookId) { res.sendStatus(404); return; }
+
+  const edition = await getPublicGiftEdition(bookId);
+  if (!edition) { res.sendStatus(404); return; }
+
+  const chapters = await db
+    .select({ id: chaptersTable.id, index: chaptersTable.index, title: chaptersTable.title, wordCount: chaptersTable.wordCount })
+    .from(chaptersTable)
+    .where(eq(chaptersTable.bookId, bookId))
+    .orderBy(chaptersTable.index);
+
+  res.setHeader("Cache-Control", "public, max-age=3600");
+  res.json(chapters.map((chapter) => ({ ...chapter, bookId })));
+});
+
+// Контент главы (гостевой ридер). Главы опубликованных изданий не меняются —
+// отдаём с длительным immutable-кэшем, а горячие главы держим в памяти:
+// при кэш-попадании запрос не касается БД вообще.
+router.get("/public/gift-editions/:bookId/chapters/:chapterId", async (req, res): Promise<void> => {
+  const bookId = parseId(req.params.bookId);
+  const chapterId = parseId(req.params.chapterId);
+  if (!bookId || !chapterId) { res.sendStatus(404); return; }
+
+  const cached = getCachedGiftChapter(chapterId);
+  if (cached && cached.bookId === bookId) {
+    res.setHeader("Cache-Control", "public, max-age=86400, immutable");
+    res.json(cached);
+    return;
+  }
+
+  const edition = await getPublicGiftEdition(bookId);
+  if (!edition) { res.sendStatus(404); return; }
+
+  const [chapter] = await db
+    .select({ index: chaptersTable.index, title: chaptersTable.title, htmlContent: chaptersTable.htmlContent, wordCount: chaptersTable.wordCount })
+    .from(chaptersTable)
+    .where(and(eq(chaptersTable.id, chapterId), eq(chaptersTable.bookId, bookId)));
+  if (!chapter) { res.sendStatus(404); return; }
+
+  const response = {
+    id: chapterId,
+    bookId,
+    index: chapter.index,
+    title: chapter.title,
+    htmlContent: chapter.htmlContent,
+    wordCount: chapter.wordCount ?? null,
+  };
+  setCachedGiftChapter(response);
+  res.setHeader("Cache-Control", "public, max-age=86400, immutable");
+  res.json(response);
+});
+
 // Обложка опубликованного подарочного издания для лендинга. Приватные
-// книги без обложки сюда не попадают: requirePublishedCover проверяет издание.
+// книги без обложки сюда не попадают: проверка издания по bookId.
 router.get("/public/gift-book-covers/:bookId", async (req, res): Promise<void> => {
   const bookId = parseId(req.params.bookId);
   if (!bookId) { res.sendStatus(404); return; }

@@ -15,10 +15,17 @@ import {
   useSaveProgress,
   ReaderSettingsInputTheme,
   getGetProgressQueryKey,
+  getGetBookQueryKey,
+  getListChaptersQueryKey,
   getChapter,
   getGetChapterQueryKey,
+  claimGiftEdition,
+  getPublicGiftEdition,
+  getPublicGiftEditionChapter,
+  listPublicGiftEditionChapters,
 } from "@workspace/api-client-react";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
+import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import {
@@ -42,6 +49,7 @@ import {
   Minimize2,
   X,
   Bookmark,
+  Library,
   Trash2,
   StickyNote,
 } from "lucide-react";
@@ -77,6 +85,7 @@ import { ReaderProgressIndicators } from "@/components/reader/ReaderProgressIndi
 import {
   loadReaderProgressFromStorage,
   saveReaderProgressToStorage,
+  clearReaderProgressFromStorage,
   getFreshestReaderProgress,
 } from "@/lib/reader-local-progress";
 import {
@@ -224,9 +233,48 @@ export default function ReaderPage() {
   const bookId = Number.isFinite(routeBookId) && routeBookId > 0 ? routeBookId : locationBookId;
   const qc = useQueryClient();
 
-  const { data: book } = useGetBook(bookId);
-  const { data: chapters = [] } = useListChapters(bookId);
-  const progressQuery = useGetProgress(bookId);
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const isGuest = !authLoading && !isAuthenticated;
+
+  // Гость: книга — опубликованное подарочное издание, читаем через публичные эндпоинты.
+  const publicBookQuery = useQuery({
+    queryKey: ["public-gift-edition", bookId],
+    queryFn: () => getPublicGiftEdition(bookId),
+    enabled: isGuest,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+
+  // Авторизованный пользователь открыл канонический id издания (с лендинга/каталога):
+  // getBook отдаёт 404 — забираем копию в библиотеку и переходим на неё.
+  const bookQuery = useGetBook(bookId, { query: { queryKey: getGetBookQueryKey(bookId), enabled: isAuthenticated, retry: false } });
+  // Канонический id подарочного издания для копии в библиотеке (перенос гостевого прогресса).
+  const contentBookId = !isGuest ? bookQuery.data?.contentBookId ?? null : null;
+  const [claimState, setClaimState] = useState<"idle" | "pending" | "failed">("idle");
+  const claimAttemptedRef = useRef(false);
+  useEffect(() => {
+    if (!isAuthenticated || !bookQuery.error || claimAttemptedRef.current) return;
+    claimAttemptedRef.current = true;
+    setClaimState("pending");
+    claimGiftEdition(bookId)
+      .then((result) => {
+        navigate(`/reader/${result.bookId}`, { replace: true });
+      })
+      .catch(() => setClaimState("failed"));
+  }, [bookQuery.error, isAuthenticated, bookId, navigate]);
+
+  const book = isGuest ? publicBookQuery.data : bookQuery.data;
+
+  const chaptersQuery = useListChapters(bookId, { query: { queryKey: getListChaptersQueryKey(bookId), enabled: isAuthenticated } });
+  const publicChaptersQuery = useQuery({
+    queryKey: ["public-gift-chapters", bookId],
+    queryFn: () => listPublicGiftEditionChapters(bookId),
+    enabled: isGuest && !!publicBookQuery.data,
+    staleTime: 5 * 60_000,
+  });
+  const chapters = isGuest ? publicChaptersQuery.data ?? [] : chaptersQuery.data ?? [];
+
+  const progressQuery = useGetProgress(bookId, { query: { queryKey: getGetProgressQueryKey(bookId), enabled: isAuthenticated } });
   const { data: remoteProgress } = progressQuery;
 
   const [deviceMode, setDeviceMode] = useState<DeviceMode>(() => getDeviceMode());
@@ -234,6 +282,7 @@ export default function ReaderPage() {
     queryKey: ["reader-settings", deviceMode],
     queryFn: () => fetchReaderSettings(deviceMode),
     staleTime: 1000 * 60 * 5,
+    enabled: isAuthenticated,
   });
 
   const { mutate: saveProgressMutate } = useSaveProgress();
@@ -245,6 +294,15 @@ export default function ReaderPage() {
   const [bookmarksOpen, setBookmarksOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [guestExitDialogOpen, setGuestExitDialogOpen] = useState(false);
+  // Реактивный признак «гость уже читал книгу»: localStorage не вызывает рендер,
+  // а CTA при выходе нужен именно после первого сохранения прогресса.
+  const [guestHasSavedProgress, setGuestHasSavedProgress] = useState(false);
+  useEffect(() => {
+    if (!isGuest) return;
+    const saved = loadReaderProgressFromStorage({ bookId });
+    if (saved && saved.progressPercent > 0) setGuestHasSavedProgress(true);
+  }, [isGuest, bookId]);
   const [readerSessionEpoch, setReaderSessionEpoch] = useState(0);
   const [sessionReady, setSessionReady] = useState(false);
   const [pendingScrollRestore, setPendingScrollRestore] =
@@ -302,10 +360,44 @@ export default function ReaderPage() {
   const currentChapter = currentChapterIdx !== null ? chapters[currentChapterIdx] : undefined;
   const currentChapterId = currentChapter?.id ?? null;
 
-  const { data: chapterContent, isLoading: chapterLoading } = useGetChapter(
-    bookId,
-    currentChapter?.id ?? 0
-  );
+  const chapterQuery = useGetChapter(bookId, currentChapter?.id ?? 0, {
+    query: { queryKey: getGetChapterQueryKey(bookId, currentChapter?.id ?? 0), enabled: isAuthenticated && !!currentChapter },
+  });
+  const publicChapterQuery = useQuery({
+    queryKey: ["public-gift-chapter", bookId, currentChapter?.id ?? 0],
+    queryFn: () => getPublicGiftEditionChapter(bookId, currentChapter!.id),
+    enabled: isGuest && !!currentChapter,
+  });
+  const chapterContent = isGuest ? publicChapterQuery.data : chapterQuery.data;
+  const chapterLoading = isGuest ? publicChapterQuery.isLoading : chapterQuery.isLoading;
+
+  // ---------------------------------------------------------------------------
+  // Get effective progress (compare local and remote, pick freshest).
+  // Гость: прогресс только локальный (ключ — канонический id издания).
+  // Копия подарочного издания: дополнительно сверяем гостевой прогресс по
+  // contentBookId — он переносится на копию при первом сохранении на сервер.
+  // ---------------------------------------------------------------------------
+  const effectiveProgress = useMemo(() => {
+    if (progressQuery.isLoading) return null;
+
+    const localProgress = loadReaderProgressFromStorage({ bookId });
+    const guestSourceProgress = contentBookId !== null
+      ? loadReaderProgressFromStorage({ bookId: contentBookId })
+      : null;
+
+    const normalizedRemote = remoteProgress?.currentChapterId
+      ? {
+          currentChapterId: remoteProgress.currentChapterId,
+          currentPosition: remoteProgress.currentPosition ?? "",
+          progressPercent: remoteProgress.progressPercent ?? 0,
+        }
+      : null;
+
+    return getFreshestReaderProgress(
+      getFreshestReaderProgress(normalizedRemote, localProgress),
+      guestSourceProgress,
+    );
+  }, [bookId, remoteProgress, progressQuery.isLoading, isGuest, contentBookId]);
 
   // Префетч двух следующих глав: мгновенные переходы и устойчивость к обрывам
   // сети (для внешних книг — до первой потери доступа к облаку).
@@ -314,12 +406,19 @@ export default function ReaderPage() {
     for (const offset of [1, 2]) {
       const nextChapter = chapters[currentChapterIdx + offset];
       if (!nextChapter) continue;
-      void qc.prefetchQuery({
-        queryKey: getGetChapterQueryKey(bookId, nextChapter.id),
-        queryFn: () => getChapter(bookId, nextChapter.id),
-      });
+      if (isGuest) {
+        void qc.prefetchQuery({
+          queryKey: ["public-gift-chapter", bookId, nextChapter.id],
+          queryFn: () => getPublicGiftEditionChapter(bookId, nextChapter.id),
+        });
+      } else {
+        void qc.prefetchQuery({
+          queryKey: getGetChapterQueryKey(bookId, nextChapter.id),
+          queryFn: () => getChapter(bookId, nextChapter.id),
+        });
+      }
     }
-  }, [currentChapterIdx, chapters, bookId, qc]);
+  }, [currentChapterIdx, chapters, bookId, qc, isGuest]);
 
   useEffect(() => {
     remoteProgressRef.current = remoteProgress?.progressPercent ?? 0;
@@ -462,7 +561,14 @@ export default function ReaderPage() {
           progressPercent: payload.progressPercent,
         }
       );
-      
+
+      // Гость: серверного прогресса нет, позиция живёт в localStorage.
+      if (!isAuthenticated) {
+        if (payload.progressPercent > 0) setGuestHasSavedProgress(true);
+        callbacks?.onSuccess?.();
+        return;
+      }
+
       const readingStatus = payload.progressPercent === 100 ? "finished" : "reading";
       const syncStartedAt = Date.now();
       saveProgressMutate(
@@ -479,6 +585,8 @@ export default function ReaderPage() {
           onSuccess: (saved) => {
             if (saved) {
               qc.setQueryData(getGetProgressQueryKey(bookId), saved);
+              // Гостевой прогресс, перенесённый на копию, больше не нужен.
+              if (contentBookId !== null) clearReaderProgressFromStorage({ bookId: contentBookId });
               const now = Date.now();
               const syncDurationMs = Math.max(0, now - syncStartedAt);
               const progressPct = saved.progressPercent ?? payload.progressPercent;
@@ -504,7 +612,7 @@ export default function ReaderPage() {
         }
       );
     },
-    [bookId, qc, saveProgressMutate]
+    [bookId, qc, saveProgressMutate, isAuthenticated, contentBookId, setGuestHasSavedProgress]
   );
 
   // ---------------------------------------------------------------------------
@@ -575,7 +683,7 @@ export default function ReaderPage() {
     scrollContainerRef: scrollElementRef,
     contentAreaRef: contentAreaRef as RefObject<HTMLElement | null>,
     currentChapterId,
-    currentPositionRaw: remoteProgress?.currentPosition ?? null,
+    currentPositionRaw: remoteProgress?.currentPosition ?? effectiveProgress?.currentPosition ?? null,
     contentReady: !chapterLoading,
     onProgrammaticScroll: setProgrammaticScroll,
     isProgrammaticScroll,
@@ -583,13 +691,14 @@ export default function ReaderPage() {
   });
 
   // ---------------------------------------------------------------------------
-  // Bookmarks & Notes
+  // Bookmarks & Notes (недоступны гостю: серверные сущности требуют авторизации)
   // ---------------------------------------------------------------------------
-  const { data: bookmarks = [] } = useBookmarks(bookId);
+  const annotationsBookId = isGuest ? 0 : bookId;
+  const { data: bookmarks = [] } = useBookmarks(annotationsBookId);
   const createBookmark = useCreateBookmark(bookId);
   const deleteBookmark = useDeleteBookmark(bookId);
 
-  const { data: notes = [] } = useNotes(bookId);
+  const { data: notes = [] } = useNotes(annotationsBookId);
   const createNote = useCreateNote(bookId);
   const updateNote = useUpdateNote(bookId);
   const deleteNote = useDeleteNote(bookId);
@@ -1016,25 +1125,6 @@ export default function ReaderPage() {
   }, [chapters.length, currentChapterIdx, navigateToChapterIndex, isAtChapterStart, isAtChapterEnd]);
 
   // ---------------------------------------------------------------------------
-  // Get effective progress (compare local and remote, pick freshest)
-  // ---------------------------------------------------------------------------
-  const effectiveProgress = useMemo(() => {
-    if (progressQuery.isLoading) return null;
-    
-    const localProgress = loadReaderProgressFromStorage({ bookId });
-    
-    const normalizedRemote = remoteProgress?.currentChapterId
-      ? {
-          currentChapterId: remoteProgress.currentChapterId,
-          currentPosition: remoteProgress.currentPosition ?? "",
-          progressPercent: remoteProgress.progressPercent ?? 0,
-        }
-      : null;
-    
-    return getFreshestReaderProgress(normalizedRemote, localProgress);
-  }, [bookId, remoteProgress, progressQuery.isLoading]);
-
-  // ---------------------------------------------------------------------------
   // Initialise chapter from progress (voxlibris pattern: check currentChapterIdx !== null)
   // ---------------------------------------------------------------------------
   useEffect(() => {
@@ -1098,6 +1188,8 @@ export default function ReaderPage() {
       progressSaveHoldRef.current = null;
       readerSessionRef.current = null;
       setSessionReady(false);
+      claimAttemptedRef.current = false;
+      setClaimState("idle");
       prevBookIdRef.current = bookId;
     }
   }, [bookId]);
@@ -1191,6 +1283,9 @@ export default function ReaderPage() {
       // Save to localStorage immediately (device-specific)
       saveReaderSettingsToStorage(updated);
 
+      // Гость: настройки живут только локально, серверной синхронизации нет.
+      if (!isAuthenticated) return;
+
       // Sync to server (for cross-device backup, but local takes precedence)
       // Use custom fetch to include deviceMode in query params
       fetch(`/api/reader/settings?deviceMode=${deviceMode}`, {
@@ -1208,7 +1303,7 @@ export default function ReaderPage() {
         // Ignore server errors - local settings take precedence
       });
     },
-    [fontSize, fontFamily, lineHeight, theme, contentWidth, deviceMode]
+    [fontSize, fontFamily, lineHeight, theme, contentWidth, deviceMode, isAuthenticated]
   );
 
   // ---------------------------------------------------------------------------
@@ -1247,105 +1342,198 @@ export default function ReaderPage() {
   }, [chapters, remoteProgress]);
 
   // ---------------------------------------------------------------------------
+  // Гость: предложение зарегистрироваться при выходе (сохранение прогресса)
+  // ---------------------------------------------------------------------------
+  const guestHasProgress = isGuest && (guestHasSavedProgress || (currentChapterIdx ?? 0) > 0);
+
+  const guestCatalogUrl = publicBookQuery.data?.catalogUrl ?? `/catalog/${bookId}`;
+
+  const handleGuestExit = useCallback(() => {
+    if (guestHasProgress) {
+      setGuestExitDialogOpen(true);
+      return;
+    }
+    navigate(guestCatalogUrl);
+  }, [guestHasProgress, guestCatalogUrl, navigate]);
+
+  // Намерение гостя закрыть вкладку не выходя из ридера: мышь уходит к верхней
+  // границе окна (к «×» и панели вкладок) или нажимается Alt+F4 — предлагаем
+  // зарегистрироваться и сохранить книгу с прогрессом. Прогресс и так хранится
+  // в localStorage, поэтому закрытие окна ничего не теряет.
+  const exitIntentShownRef = useRef(false);
+  useEffect(() => {
+    if (!isGuest || !guestHasProgress || exitIntentShownRef.current) return;
+
+    const showCta = () => {
+      if (exitIntentShownRef.current) return;
+      exitIntentShownRef.current = true;
+      setGuestExitDialogOpen(true);
+    };
+
+    const onMouseMove = (event: MouseEvent) => {
+      if (event.clientY <= 8 && event.movementY < 0) showCta();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.altKey && event.key === "F4") {
+        event.preventDefault();
+        showCta();
+      }
+    };
+
+    window.addEventListener("mousemove", onMouseMove, { passive: true });
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [isGuest, guestHasProgress]);
+
+  // ---------------------------------------------------------------------------
   // Loading state while chapter is being resolved
   // ---------------------------------------------------------------------------
-  if (currentChapterIdx === null || progressQuery.isLoading) {
+  const loadingScreen = (
+    <div className="flex items-center justify-center h-screen bg-background text-foreground">
+      <Loader2 className="w-8 h-8 animate-spin opacity-40" />
+    </div>
+  );
+
+  if (authLoading || (isGuest && publicBookQuery.isLoading) || (isAuthenticated && claimState === "pending")) {
+    return loadingScreen;
+  }
+
+  if (isGuest && publicBookQuery.error) {
     return (
-      <ProtectedRoute>
-        <div className="flex items-center justify-center h-screen bg-background text-foreground">
-          <Loader2 className="w-8 h-8 animate-spin opacity-40" />
-        </div>
-      </ProtectedRoute>
+      <div className="flex flex-col items-center justify-center h-screen bg-background text-foreground gap-4 px-4 text-center">
+        <BookOpen className="w-12 h-12 opacity-40" />
+        <p className="text-muted-foreground">Книга не найдена или недоступна для чтения</p>
+        <Button variant="outline" asChild><a href="/catalog">В каталог подарочных книг</a></Button>
+      </div>
     );
+  }
+
+  if (isAuthenticated && claimState === "failed") {
+    return (
+      <div className="flex flex-col items-center justify-center h-screen bg-background text-foreground gap-4 px-4 text-center">
+        <BookOpen className="w-12 h-12 opacity-40" />
+        <p className="text-muted-foreground">Книга не найдена или недоступна</p>
+        <Button variant="outline" asChild><a href="/library">В библиотеку</a></Button>
+      </div>
+    );
+  }
+
+  if (currentChapterIdx === null || progressQuery.isLoading) {
+    return isAuthenticated ? <ProtectedRoute>{loadingScreen}</ProtectedRoute> : loadingScreen;
   }
 
   // ---------------------------------------------------------------------------
   // Render
   // ---------------------------------------------------------------------------
-  return (
-    <ProtectedRoute>
-      <div ref={readerRootRef} className={cn("h-screen flex flex-col", t.bg, t.text)}>
+  const readerContent = (
+    <div ref={readerRootRef} className={cn("h-screen flex flex-col", t.bg, t.text)}>
 
-        {/* Header */}
-        <div
-          className={cn(
-            "sticky top-0 z-40 border-b flex items-center justify-between px-4 h-12 gap-4",
-            t.ui,
-            theme === "dark" ? "border-gray-700" : "border-gray-200"
-          )}
-        >
-          <div className="flex items-center gap-2">
+      {/* Header */}
+      <div
+        className={cn(
+          "sticky top-0 z-40 border-b flex items-center justify-between px-4 h-12 gap-4",
+          t.ui,
+          theme === "dark" ? "border-gray-700" : "border-gray-200"
+        )}
+      >
+        <div className="flex items-center gap-2">
+          {isGuest ? (
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handleGuestExit} aria-label="Выйти из книги">
+              <ArrowLeft className="w-4 h-4" />
+            </Button>
+          ) : (
             <Link href={`/book/${bookId}`}>
               <Button variant="ghost" size="icon" className="h-8 w-8">
                 <ArrowLeft className="w-4 h-4" />
               </Button>
             </Link>
-            <div className="hidden sm:block">
-              <p className="text-sm font-medium line-clamp-1">{book?.title ?? "Книга"}</p>
-              {currentChapter && (
-                <p className="text-xs opacity-60 line-clamp-1">{currentChapter.title}</p>
-              )}
-            </div>
+          )}
+          <div className="hidden sm:block">
+            <p className="text-sm font-medium line-clamp-1">{book?.title ?? "Книга"}</p>
+            {currentChapter && (
+              <p className="text-xs opacity-60 line-clamp-1">{currentChapter.title}</p>
+            )}
           </div>
+        </div>
 
-          <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1">
+          <Button
+            variant={tocOpen ? "secondary" : "ghost"}
+            size="icon"
+            className="h-8 w-8"
+            onClick={() => {
+              setSettingsOpen(false);
+              setBookmarksOpen(false);
+              setNotesOpen(false);
+              setTocOpen((v) => !v);
+            }}
+          >
+            <List className="w-4 h-4" />
+          </Button>
+
+          {isGuest && (
             <Button
-              variant={tocOpen ? "secondary" : "ghost"}
-              size="icon"
-              className="h-8 w-8"
-              onClick={() => {
-                setSettingsOpen(false);
-                setBookmarksOpen(false);
-                setNotesOpen(false);
-                setTocOpen((v) => !v);
-              }}
+              variant="ghost"
+              size="sm"
+              className="h-8 gap-2"
+              onClick={() => setGuestExitDialogOpen(true)}
+              title="Сохранить книгу и прогресс в библиотеке"
             >
-              <List className="w-4 h-4" />
+              <Library className="w-4 h-4" />
+              <span className="hidden sm:inline">Сохранить в библиотеку</span>
             </Button>
+          )}
 
-            <Button
-              variant={bookmarksOpen ? "secondary" : "ghost"}
-              size="icon"
-              className="h-8 w-8 relative"
-              onClick={() => {
-                setTocOpen(false);
-                setSettingsOpen(false);
-                setNotesOpen(false);
-                setBookmarksOpen((v) => !v);
-              }}
-              title="Закладки"
-              aria-label="Закладки"
-            >
-              <Bookmark className="w-4 h-4" />
-              {bookmarks.length > 0 && (
-                <span className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-[10px] leading-none rounded-full min-w-4 h-4 flex items-center justify-center px-0.5">
-                  {bookmarks.length}
-                </span>
-              )}
-            </Button>
+          {!isGuest && (
+            <>
+              <Button
+                variant={bookmarksOpen ? "secondary" : "ghost"}
+                size="icon"
+                className="h-8 w-8 relative"
+                onClick={() => {
+                  setTocOpen(false);
+                  setSettingsOpen(false);
+                  setNotesOpen(false);
+                  setBookmarksOpen((v) => !v);
+                }}
+                title="Закладки"
+                aria-label="Закладки"
+              >
+                <Bookmark className="w-4 h-4" />
+                {bookmarks.length > 0 && (
+                  <span className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-[10px] leading-none rounded-full min-w-4 h-4 flex items-center justify-center px-0.5">
+                    {bookmarks.length}
+                  </span>
+                )}
+              </Button>
 
-            <Button
-              variant={notesOpen ? "secondary" : "ghost"}
-              size="icon"
-              className="h-8 w-8 relative"
-              onClick={() => {
-                setTocOpen(false);
-                setSettingsOpen(false);
-                setBookmarksOpen(false);
-                setNotesOpen((v) => !v);
-              }}
-              title="Заметки"
-              aria-label="Заметки"
-            >
-              <StickyNote className="w-4 h-4" />
-              {notes.length > 0 && (
-                <span className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-[10px] leading-none rounded-full min-w-4 h-4 flex items-center justify-center px-0.5">
-                  {notes.length}
-                </span>
-              )}
-            </Button>
+              <Button
+                variant={notesOpen ? "secondary" : "ghost"}
+                size="icon"
+                className="h-8 w-8 relative"
+                onClick={() => {
+                  setTocOpen(false);
+                  setSettingsOpen(false);
+                  setBookmarksOpen(false);
+                  setNotesOpen((v) => !v);
+                }}
+                title="Заметки"
+                aria-label="Заметки"
+              >
+                <StickyNote className="w-4 h-4" />
+                {notes.length > 0 && (
+                  <span className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-[10px] leading-none rounded-full min-w-4 h-4 flex items-center justify-center px-0.5">
+                    {notes.length}
+                  </span>
+                )}
+              </Button>
+            </>
+          )}
 
-            <Button
+          <Button
               variant={settingsOpen ? "secondary" : "ghost"}
               size="icon"
               className="h-8 w-8"
@@ -1757,11 +1945,13 @@ export default function ReaderPage() {
         </div>
 
         {/* Text Selection Toolbar */}
-        <TextSelectionToolbar
-          containerRef={contentAreaRef}
-          onAddBookmark={handleAddBookmark}
-          onAddNote={handleAddNote}
-        />
+        {!isGuest && (
+          <TextSelectionToolbar
+            containerRef={contentAreaRef}
+            onAddBookmark={handleAddBookmark}
+            onAddNote={handleAddNote}
+          />
+        )}
 
         {/* Footer navigation */}
         <div
@@ -1805,7 +1995,38 @@ export default function ReaderPage() {
           error={syncError}
           userProgress={userProgressSummary ?? undefined}
         />
+
+        {/* Гость: предложение сохранить книгу и прогресс в библиотеке */}
+        <Dialog open={guestExitDialogOpen} onOpenChange={setGuestExitDialogOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Сохранить книгу в библиотеку?</DialogTitle>
+            </DialogHeader>
+            <p className="text-sm text-muted-foreground -mt-2">
+              Создайте бесплатный аккаунт — книга{book?.title ? ` «${book.title}»` : ""} добавится в вашу библиотеку
+              с текущим прогрессом, а позиция чтения будет синхронизироваться между устройствами.
+            </p>
+            <div className="flex flex-col gap-2">
+              <Button className="gap-2" asChild>
+                <a href={`/register?redirect=/reader/${bookId}`}>Зарегистрироваться бесплатно</a>
+              </Button>
+              <Button variant="outline" asChild>
+                <a href={`/login?redirect=/reader/${bookId}`}>Войти</a>
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setGuestExitDialogOpen(false);
+                  navigate(guestCatalogUrl);
+                }}
+              >
+                Не сохранять
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
-    </ProtectedRoute>
   );
+
+  return isAuthenticated ? <ProtectedRoute>{readerContent}</ProtectedRoute> : readerContent;
 }
