@@ -48,6 +48,7 @@ import { restoreAccountDeletion, purgeUserAccount } from "../lib/account-deletio
 import { getMaintenanceStatus } from "../lib/maintenance-status";
 import { getOnlineUsers } from "../lib/online-users";
 import { getGlitchTipErrorsSummary } from "../lib/glitchtip";
+import { refreshErrorTrackingEnabled } from "../lib/sentry";
 import { isRegistrationEnabled } from "../lib/registration-status";
 import {
   DEFAULT_LIBRARY_STORAGE_MB,
@@ -1290,6 +1291,7 @@ const SETTING_KEYS = new Set([
   "externalCacheBudgetMb",
   "externalCachePerUserBudgetMb",
   "externalStorageEnabled",
+  "errorTrackingEnabled",
   "maintenanceMode",
   "maintenanceReason",
   "maintenanceEta",
@@ -1329,6 +1331,7 @@ router.get(
       externalCacheBudgetMb: validateQuotaSetting(map.externalCacheBudgetMb ? Number(map.externalCacheBudgetMb) : undefined) ?? DEFAULT_EXTERNAL_CACHE_BUDGET_MB,
       externalCachePerUserBudgetMb: validateQuotaSetting(map.externalCachePerUserBudgetMb ? Number(map.externalCachePerUserBudgetMb) : undefined) ?? DEFAULT_EXTERNAL_PER_USER_CACHE_BUDGET_MB,
       externalStorageEnabled: map.externalStorageEnabled !== "false",
+      errorTrackingEnabled: map.errorTrackingEnabled !== "false",
       smtpHost: map.smtpHost ?? null,
       smtpPort: map.smtpPort ? Number.parseInt(map.smtpPort, 10) : null,
       smtpUser: map.smtpUser ?? null,
@@ -1433,6 +1436,12 @@ router.patch(
         console.error("[admin] emailService re-init failed:", err);
       });
     }
+    // Выключатель сбора ошибок действует сразу: серверный SDK и мета-тег браузера
+    if (updates.errorTrackingEnabled !== undefined) {
+      await refreshErrorTrackingEnabled().catch((err) => {
+        console.error("[admin] errorTrackingEnabled refresh failed:", err);
+      });
+    }
     // Return updated settings
     const rows = await db.select().from(appSettingsTable);
     const map: Record<string, string | null> = {};
@@ -1449,6 +1458,7 @@ router.patch(
       externalCacheBudgetMb: validateQuotaSetting(map.externalCacheBudgetMb ? Number(map.externalCacheBudgetMb) : undefined) ?? DEFAULT_EXTERNAL_CACHE_BUDGET_MB,
       externalCachePerUserBudgetMb: validateQuotaSetting(map.externalCachePerUserBudgetMb ? Number(map.externalCachePerUserBudgetMb) : undefined) ?? DEFAULT_EXTERNAL_PER_USER_CACHE_BUDGET_MB,
       externalStorageEnabled: map.externalStorageEnabled !== "false",
+      errorTrackingEnabled: map.errorTrackingEnabled !== "false",
       smtpHost: map.smtpHost ?? null,
       smtpPort: map.smtpPort ? Number.parseInt(map.smtpPort, 10) : null,
       smtpUser: map.smtpUser ?? null,

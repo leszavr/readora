@@ -1686,6 +1686,7 @@ export interface AppSettings {
   externalCacheBudgetMb?: number;
   externalCachePerUserBudgetMb?: number;
   externalStorageEnabled?: boolean;
+  errorTrackingEnabled?: boolean;
   /** @nullable */
   smtpHost?: string | null;
   /** @nullable */
@@ -1724,6 +1725,7 @@ export interface AppSettingsUpdate {
   /** @minimum 1 */
   externalCachePerUserBudgetMb?: number;
   externalStorageEnabled?: boolean;
+  errorTrackingEnabled?: boolean;
   /** @nullable */
   smtpHost?: string | null;
   /** @nullable */

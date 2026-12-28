@@ -1,4 +1,30 @@
 import type { ErrorEvent } from "@sentry/node";
+import { eq } from "drizzle-orm";
+import { appSettingsTable, db } from "@workspace/db";
+
+// Выключатель сбора ошибок (админка, «Мониторинг ошибок»). По умолчанию включён:
+// ключ отсутствует или не "false". Действует без перезапуска: флаг обновляется
+// при старте и после PATCH /admin/settings.
+
+export const ERROR_TRACKING_ENABLED_KEY = "errorTrackingEnabled";
+
+let trackingEnabled = true;
+
+export async function refreshErrorTrackingEnabled(): Promise<void> {
+  const [row] = await db
+    .select({ value: appSettingsTable.value })
+    .from(appSettingsTable)
+    .where(eq(appSettingsTable.key, ERROR_TRACKING_ENABLED_KEY));
+  trackingEnabled = row?.value !== "false";
+}
+
+export function isErrorTrackingEnabled(): boolean {
+  return trackingEnabled;
+}
+
+export function setErrorTrackingEnabledForTests(value: boolean): void {
+  trackingEnabled = value;
+}
 
 let sdk: typeof import("@sentry/node") | undefined;
 
@@ -52,7 +78,7 @@ export async function initSentry(): Promise<void> {
       enableRuntimeChannelInjection: false,
       dataCollection: { userInfo: false, cookies: false, httpHeaders: false, httpBodies: [], urlQueryParams: false, databaseQueryData: false, stackFrameVariables: false, frameContextLines: 0 },
       integrations: defaults => defaults.filter(item => ["InboundFilters", "EventFilters", "Dedupe", "LinkedErrors", "OnUncaughtException", "OnUnhandledRejection"].includes(item.name)),
-      beforeSend: sanitizeServerEvent,
+      beforeSend: event => isErrorTrackingEnabled() ? sanitizeServerEvent(event) : null,
       sendClientReports: false,
     });
     if (client && sentry.isEnabled()) sdk = sentry;
@@ -60,10 +86,12 @@ export async function initSentry(): Promise<void> {
 }
 
 export function captureServerError(error: unknown): void {
+  if (!isErrorTrackingEnabled()) return;
   try { sdk?.captureException(error); } catch { /* Ошибка мониторинга не должна менять ответ API. */ }
 }
 
 export function applySentryMetaTags(html: string): string {
+  if (!isErrorTrackingEnabled()) return html;
   const dsn = publicBrowserDsn();
   if (!dsn) return html;
   const escape = (value: string) => value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

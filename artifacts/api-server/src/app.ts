@@ -20,7 +20,7 @@ import { getPublicGiftEdition, getPublicGiftEditionChapterByIndex, listPublicGif
 import { catalogBookPath, parseCatalogBookIdParam } from "./lib/slug";
 import seoRouter from "./routes/seo";
 import { getChangelogEntries } from "./lib/changelog-service";
-import { applySentryMetaTags, captureServerError, initSentry, publicBrowserDsn } from "./lib/sentry";
+import { applySentryMetaTags, captureServerError, initSentry, publicBrowserDsn, refreshErrorTrackingEnabled } from "./lib/sentry";
 
 declare module "express-session" {
   interface SessionData {
@@ -38,6 +38,9 @@ declare module "express-session" {
 
 const app: Express = express();
 await initSentry();
+await refreshErrorTrackingEnabled().catch((error) => {
+  logger.warn({ error }, "Failed to read errorTrackingEnabled setting, keeping error tracking on");
+});
 const browserMonitoringOrigin = publicBrowserDsn()?.origin;
 const isProduction = process.env.NODE_ENV === "production";
 const sessionSecret = process.env.SESSION_SECRET;
@@ -237,16 +240,18 @@ app.use("/api", autoRestoreSession);
 app.use("/api", router);
 
 if (hasClientDist && homeRenderer) {
-  const indexHtml = applySentryMetaTags(readFileSync(resolve(clientDist, "index.html"), "utf8"));
-  const privateSpaTemplate = indexHtml.replace("<meta name=\"robots\" content=\"index, follow\" />", "<meta name=\"robots\" content=\"noindex, nofollow\" />");
-  const privateSpaHtml = homeRenderer.renderPrivateSpaDocument({
-    template: privateSpaTemplate,
+  // Мета-теги Sentry подставляются на каждый запрос: выключение сбора ошибок
+  // в админке действует сразу, без перезапуска процесса.
+  const rawIndexHtml = readFileSync(resolve(clientDist, "index.html"), "utf8");
+  const indexHtml = () => applySentryMetaTags(rawIndexHtml);
+  const privateSpaBase = homeRenderer.renderPrivateSpaDocument({
+    template: rawIndexHtml.replace("<meta name=\"robots\" content=\"index, follow\" />", "<meta name=\"robots\" content=\"noindex, nofollow\" />"),
     publicBaseUrl: getPublicBaseUrl(),
   });
   app.get("/", async (_req, res, next) => {
     try {
       res.type("html").send(homeRenderer.renderHomeDocument({
-        template: indexHtml,
+        template: indexHtml(),
         publicBaseUrl: getPublicBaseUrl(),
         popularBooks: await getPopularBooks(6),
         maintenanceStatus: await getMaintenanceStatus(),
@@ -259,7 +264,7 @@ if (hasClientDist && homeRenderer) {
   app.get("/about", (_req, res, next) => {
     try {
       res.type("html").send(homeRenderer.renderAboutDocument({
-        template: indexHtml,
+        template: indexHtml(),
         publicBaseUrl: getPublicBaseUrl(),
       }));
     } catch (error) {
@@ -269,7 +274,7 @@ if (hasClientDist && homeRenderer) {
   app.get("/terms", (_req, res, next) => {
     try {
       res.type("html").send(homeRenderer.renderLegalDocument({
-        template: indexHtml,
+        template: indexHtml(),
         publicBaseUrl: getPublicBaseUrl(),
         kind: "terms",
       }));
@@ -280,7 +285,7 @@ if (hasClientDist && homeRenderer) {
   app.get("/privacy", (_req, res, next) => {
     try {
       res.type("html").send(homeRenderer.renderLegalDocument({
-        template: indexHtml,
+        template: indexHtml(),
         publicBaseUrl: getPublicBaseUrl(),
         kind: "privacy",
       }));
@@ -292,7 +297,7 @@ if (hasClientDist && homeRenderer) {
     try {
       const rows = await getChangelogEntries();
       res.type("html").send(homeRenderer.renderChangelogDocument({
-        template: indexHtml,
+        template: indexHtml(),
         publicBaseUrl: getPublicBaseUrl(),
         items: rows.map((row) => ({ ...row, publishedAt: row.publishedAt.toISOString() })),
       }));
@@ -322,7 +327,7 @@ if (hasClientDist && homeRenderer) {
       ]);
       res.setHeader("Cache-Control", "public, max-age=300");
       res.type("html").send(homeRenderer.renderCatalogDocument({
-        template: indexHtml,
+        template: indexHtml(),
         publicBaseUrl: getPublicBaseUrl(),
         data: {
           kind: "list",
@@ -359,7 +364,7 @@ if (hasClientDist && homeRenderer) {
       }
       res.setHeader("Cache-Control", "public, max-age=600");
       res.type("html").send(homeRenderer.renderCatalogBookDocument({
-        template: indexHtml,
+        template: indexHtml(),
         publicBaseUrl: getPublicBaseUrl(),
         data: {
           kind: "book",
@@ -404,7 +409,7 @@ if (hasClientDist && homeRenderer) {
       }
       res.setHeader("Cache-Control", "public, max-age=3600");
       res.type("html").send(homeRenderer.renderCatalogChapterDocument({
-        template: indexHtml,
+        template: indexHtml(),
         publicBaseUrl: getPublicBaseUrl(),
         data: {
           kind: "chapter",
@@ -430,7 +435,7 @@ if (hasClientDist && homeRenderer) {
       return;
     }
     res.setHeader("X-Robots-Tag", "noindex, nofollow");
-    res.status(spaRoutes.some((route) => route.test(req.path)) ? 200 : 404).type("html").send(privateSpaHtml);
+    res.status(spaRoutes.some((route) => route.test(req.path)) ? 200 : 404).type("html").send(applySentryMetaTags(privateSpaBase));
   });
 }
 

@@ -5184,6 +5184,8 @@ components:
           type: integer
         externalStorageEnabled:
           type: boolean
+        errorTrackingEnabled:
+          type: boolean
         smtpHost:
           type: ["string", "null"]
         smtpPort:
@@ -5227,6 +5229,8 @@ components:
           type: integer
           minimum: 1
         externalStorageEnabled:
+          type: boolean
+        errorTrackingEnabled:
           type: boolean
         smtpHost:
           type: ["string", "null"]

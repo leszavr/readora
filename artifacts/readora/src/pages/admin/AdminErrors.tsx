@@ -1,9 +1,12 @@
-import { getGetAdminErrorsSummaryQueryKey, useGetAdminErrorsSummary } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { getGetAdminErrorsSummaryQueryKey, getGetAppSettingsQueryKey, useGetAdminErrorsSummary, useGetAppSettings, useUpdateAppSettings } from "@workspace/api-client-react";
 import { Bug, CircleAlert, ExternalLink, Loader2, RefreshCcw } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
 const numbers = new Intl.NumberFormat("ru-RU");
@@ -37,6 +40,16 @@ export function AdminErrors() {
       gcTime: 0,
     },
   });
+  const { data: settings } = useGetAppSettings();
+  const queryClient = useQueryClient();
+  const { mutate: updateSettings, isPending: isToggling, error: toggleError } = useUpdateAppSettings({
+    mutation: {
+      onSuccess: () => {
+        void queryClient.invalidateQueries({ queryKey: getGetAppSettingsQueryKey() });
+      },
+    },
+  });
+  const trackingEnabled = settings?.errorTrackingEnabled ?? true;
   const disabled = data?.available === false && data.reason === "not_configured" && !isError;
   const unavailable = isError || (!isPending && !disabled && !data?.available);
 
@@ -48,13 +61,37 @@ export function AdminErrors() {
             <Bug className="h-4 w-4" aria-hidden="true" />
             Ошибки приложения
           </CardTitle>
-          {!disabled && (
-            <Button type="button" variant="outline" size="sm" className="h-8" onClick={() => void refetch()} disabled={isFetching}>
-              <RefreshCcw className={cn("mr-1.5 h-3.5 w-3.5", isFetching && "animate-spin")} aria-hidden="true" />
-              Обновить
-            </Button>
-          )}
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2">
+              <Switch
+                id="error-tracking-enabled"
+                checked={trackingEnabled}
+                disabled={isToggling || settings === undefined}
+                onCheckedChange={(checked) => updateSettings({ data: { errorTrackingEnabled: checked } })}
+              />
+              <Label htmlFor="error-tracking-enabled" className="text-sm text-muted-foreground">
+                Регистрация ошибок
+              </Label>
+            </div>
+            {!disabled && (
+              <Button type="button" variant="outline" size="sm" className="h-8" onClick={() => void refetch()} disabled={isFetching}>
+                <RefreshCcw className={cn("mr-1.5 h-3.5 w-3.5", isFetching && "animate-spin")} aria-hidden="true" />
+                Обновить
+              </Button>
+            )}
+          </div>
         </div>
+        {toggleError && (
+          <p role="alert" className="text-sm text-destructive">
+            {toggleError instanceof Error && toggleError.message ? toggleError.message : "Не удалось изменить настройку"}
+          </p>
+        )}
+        {!trackingEnabled && settings !== undefined && (
+          <p className="text-sm text-muted-foreground">
+            Регистрация ошибок выключена: новые инциденты сервера и браузера не отправляются в GlitchTip.
+            Уже открытые вкладки продолжают отправлять ошибки до перезагрузки страницы.
+          </p>
+        )}
       </CardHeader>
       <CardContent className="space-y-4">
         {isPending && (

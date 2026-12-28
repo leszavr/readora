@@ -1,7 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { applySentryMetaTags, captureServerError, initSentry, sanitizeServerEvent } from "../src/lib/sentry";
+
+// sentry.ts импортирует @workspace/db (настройка errorTrackingEnabled), а db-клиент
+// требует DATABASE_URL при загрузке. Пул подключается лениво, поэтому для
+// юнит-тестов достаточно фиктивного URL.
+process.env.DATABASE_URL ??= "postgresql://test:test@localhost:5432/test";
+
+const { applySentryMetaTags, captureServerError, initSentry, sanitizeServerEvent, setErrorTrackingEnabledForTests } = await import("../src/lib/sentry");
 
 test("only the browser public DSN is embedded in HTML", (t) => {
   const previous = { server: process.env.SENTRY_DSN, browser: process.env.SENTRY_BROWSER_DSN, release: process.env.SENTRY_RELEASE };
@@ -23,6 +29,17 @@ test("only the browser public DSN is embedded in HTML", (t) => {
   assert.match(result, /browserkey@example\.test\/2/);
   assert.match(result, /test&quot;&lt;/);
   assert.doesNotMatch(result, /server-key|secret/);
+});
+
+test("DSN meta tags are not injected while error tracking is disabled", () => {
+  setErrorTrackingEnabledForTests(false);
+  try {
+    const html = '<meta name="readora-sentry-dsn" content="" /><meta name="readora-sentry-release" content="" />';
+    process.env.SENTRY_BROWSER_DSN = "https://browserkey@example.test/2";
+    assert.equal(applySentryMetaTags(html), html);
+  } finally {
+    setErrorTrackingEnabledForTests(true);
+  }
 });
 
 test("error event retains stack location but removes private request data", () => {
@@ -61,4 +78,14 @@ test("SDK sends a sanitized exception envelope to a local Sentry-compatible rece
   assert.equal(await sentry.flush(3000), true);
   assert.match(envelope, /Ошибка серверного приложения/);
   assert.doesNotMatch(envelope, /private-test-value/);
+
+  // Выключение сбора: captureServerError не отправляет события
+  setErrorTrackingEnabledForTests(false);
+  try {
+    captureServerError(new Error("disabled-test-value"));
+    assert.equal(await sentry.flush(3000), true);
+    assert.doesNotMatch(envelope, /disabled-test-value/);
+  } finally {
+    setErrorTrackingEnabledForTests(true);
+  }
 });
