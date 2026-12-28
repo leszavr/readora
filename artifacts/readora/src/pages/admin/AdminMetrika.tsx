@@ -262,7 +262,7 @@ export default function AdminMetrika() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
-          <CardHeader className="pb-3"><CardTitle>Источники трафика</CardTitle><CardDescription>Основные каналы посещений.</CardDescription></CardHeader>
+          <CardHeader className="pb-3"><CardTitle>Источники трафика</CardTitle><CardDescription>Основные каналы посещений, сводно по источнику. Детализация — в Яндекс Метрике.</CardDescription></CardHeader>
           <CardContent><HorizontalRows rows={data.sources} dataKey="visits" /></CardContent>
         </Card>
         <Card>
@@ -284,11 +284,11 @@ export default function AdminMetrika() {
           </CardContent>
         </Card>
         <Card>
-          <CardHeader className="pb-3"><CardTitle>Устройства</CardTitle><CardDescription>Визиты по типу устройства.</CardDescription></CardHeader>
+          <CardHeader className="pb-3"><CardTitle>Устройства</CardTitle><CardDescription>Визиты по типу устройства, сводно. Детализация — в Яндекс Метрике.</CardDescription></CardHeader>
           <CardContent><HorizontalRows rows={data.devices} dataKey="visits" /></CardContent>
         </Card>
         <Card>
-          <CardHeader className="pb-3"><CardTitle>Браузеры</CardTitle><CardDescription>Визиты по браузеру.</CardDescription></CardHeader>
+          <CardHeader className="pb-3"><CardTitle>Браузеры</CardTitle><CardDescription>Визиты по браузеру, сводно. Детализация — в Яндекс Метрике.</CardDescription></CardHeader>
           <CardContent><HorizontalRows rows={data.browsers} dataKey="visits" /></CardContent>
         </Card>
       </div>

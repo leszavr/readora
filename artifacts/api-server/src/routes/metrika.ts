@@ -29,6 +29,7 @@ async function fetchMetrikaReport(
   params.set("date1", date1);
   params.set("date2", date2);
   params.set("timezone", "+03:00");
+  params.set("lang", "ru");
   const url = `https://api-metrika.yandex.net/stat/v1/${reportPath}?${params.toString()}`;
 
   for (let attempt = 0; ; attempt++) {
@@ -85,7 +86,8 @@ router.get("/admin/metrika", requireSystemAdmin, async (req, res): Promise<void>
         limit: "100",
       }), "data/bytime"),
       fetchMetrikaReport(token, counterId, range.date1, range.date2, new URLSearchParams({
-        preset: "sources_summary",
+        dimensions: "ym:s:lastsignTrafficSource",
+        metrics: "ym:s:visits,ym:s:users",
         limit: "10",
         sort: "-ym:s:visits",
       })),
@@ -96,12 +98,14 @@ router.get("/admin/metrika", requireSystemAdmin, async (req, res): Promise<void>
         sort: "-ym:pv:pageviews",
       })),
       fetchMetrikaReport(token, counterId, range.date1, range.date2, new URLSearchParams({
-        preset: "tech_devices",
+        dimensions: "ym:s:deviceCategory",
+        metrics: "ym:s:visits,ym:s:users",
         limit: "10",
         sort: "-ym:s:visits",
       })),
       fetchMetrikaReport(token, counterId, range.date1, range.date2, new URLSearchParams({
-        preset: "tech_browsers",
+        dimensions: "ym:s:browser",
+        metrics: "ym:s:visits,ym:s:users",
         limit: "10",
         sort: "-ym:s:visits",
       })),
